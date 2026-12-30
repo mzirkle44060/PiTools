@@ -8,6 +8,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 
 const string AppDir = "opt/dotnet-linux-utils";
+const string DocDir = "usr/share/doc/dotnet-linux-utils";
 const string PamFile = "etc/pam.d/webdevkit";
 const string ProfileScript = "etc/profile.d/dotnet-linux-utils.sh";
 const UnixFileMode Mode644 = (UnixFileMode)0b110_100_100;
@@ -26,10 +27,25 @@ byte[] configuration = File.ReadAllBytes(Path.Combine(publishDir, "configuration
 string webDir = Path.Combine(publishDir, "web");
 long webSize = Directory.EnumerateFiles(webDir, "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length);
 
+// The build copies these from the .NET that it bundles: a license and notices for each of its two parts.
+string licensesDir = Path.Combine(publishDir, "licenses");
+string[] runtimeLicenses = Directory.Exists(licensesDir) ? Directory.GetFiles(licensesDir) : [];
+if (runtimeLicenses.Length != 4)
+{
+    Console.Error.WriteLine($"The licenses of .NET are missing in {licensesDir}.");
+    return 1;
+}
+
 byte[] data = TarGz(tar =>
 {
     AddDirectories(tar, "etc", "etc/pam.d", "etc/profile.d", "opt", AppDir, "usr", "usr/bin",
-        "usr/lib", "usr/lib/sysusers.d", "usr/lib/systemd", "usr/lib/systemd/system");
+        "usr/lib", "usr/lib/sysusers.d", "usr/lib/systemd", "usr/lib/systemd/system",
+        "usr/share", "usr/share/doc", DocDir, $"{DocDir}/licenses");
+    // Debian expects the license in a file with this name.
+    AddScript(tar, $"{DocDir}/copyright", "../LICENSE", Mode644);
+    AddScript(tar, $"{DocDir}/THIRD-PARTY-NOTICES.md", "../THIRD-PARTY-NOTICES.md", Mode644);
+    foreach (string license in runtimeLicenses.Concat(Directory.GetFiles(Path.Combine(ScriptDir(), "licenses"))))
+        AddScript(tar, $"{DocDir}/licenses/{Path.GetFileName(license)}", Path.GetFullPath(license), Mode644);
     AddFile(tar, $"{AppDir}/DotnetLinuxUtils", app, Mode755);
     AddFile(tar, $"{AppDir}/configuration.json", configuration, Mode644);
     AddFolder(tar, $"{AppDir}/web", webDir);

@@ -1,5 +1,5 @@
 # PiTools
-Tools and application used for Debian, and RPI
+Headless PI
 
 Looks after Raspberry Pis that have no screen, keyboard or mouse: over SSH with short commands, or in a browser with **.Net PI Utilities**, a web app that runs on the Pi itself.
 

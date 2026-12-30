@@ -13,4 +13,13 @@
     <ProjectReference Include="..\DotnetBash\DotnetBash.csproj" />
   </ItemGroup>
 
+  <!-- package.ps1 asks for the licenses of the .NET that is bundled. They come with it, so they always fit its version. -->
+  <Target Name="CopyRuntimeLicenses" AfterTargets="Publish" DependsOnTargets="ResolveFrameworkReferences" Condition="'$(RuntimeLicensesDir)' != ''">
+    <ItemGroup>
+      <RuntimeLicense Include="%(ResolvedRuntimePack.PackageDirectory)/LICENSE.*;%(ResolvedRuntimePack.PackageDirectory)/THIRD-PARTY-NOTICES.*"
+                      Framework="%(ResolvedRuntimePack.FrameworkName)" />
+    </ItemGroup>
+    <Copy SourceFiles="@(RuntimeLicense)" DestinationFiles="@(RuntimeLicense->'$(RuntimeLicensesDir)/%(Framework)-%(Filename).txt')" />
+  </Target>
+
 </Project>

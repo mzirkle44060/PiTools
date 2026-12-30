@@ -1,7 +1,7 @@
 Package: dotnet-linux-utils
 Version: {version}
 Architecture: {architecture}
-Maintainer: AstralLab <root@localhost>
+Maintainer: z4labs.tech <root@localhost>
 Installed-Size: {size}
 Section: admin
 Priority: optional

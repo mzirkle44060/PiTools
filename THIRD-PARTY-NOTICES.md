@@ -13,4 +13,6 @@ PiTools is under the [MIT license](LICENSE). It contains or uses the parts below
 | ZstdSharp.Port 0.7.3 | 2023 Oleg Stepanischev | [MIT](https://licenses.nuget.org/MIT) |
 | Snappier 1.3.1 | 2011-2020 Google, Inc. and Snappier Authors | [BSD 3-Clause](https://licenses.nuget.org/BSD-3-Clause) |
 
+The full texts are in [Packaging/licenses](Packaging/licenses). The package installs them, together with those of .NET and the parts that .NET itself contains, in `/usr/share/doc/dotnet-linux-utils`.
+
 Programs that PiTools installs or uses on the Pi, such as Docker, Tailscale, rclone, FreeRADIUS and Claude Code, aren't part of it. They come from their makers under their own terms.

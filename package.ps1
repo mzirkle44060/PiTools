@@ -47,6 +47,7 @@ try {
         dotnet publish "$project/$project.csproj" `
             -c Release -r $Runtime --self-contained true `
             -p:PublishSingleFile=true -p:DebugType=embedded `
+            "-p:RuntimeLicensesDir=$PSScriptRoot/$publish/licenses" `
             -o $projects[$project]
         if ($LASTEXITCODE -ne 0) { throw "Building $project failed. See the errors above." }
     }
