@@ -1,0 +1,72 @@
+# Builds, signs and publishes a release when a tag such as v1.26.0 is pushed.
+# The release is an apt repository too. Its address always leads to the newest one:
+# https://github.com/mzirkle44060/PiTools/releases/latest/download/
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Check the version
+        run: |
+          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but Directory.Build.props says $version."
+            exit 1
+          fi
+
+      # Before the build, which takes a while.
+      - name: Load the signing key
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+        run: |
+          if [ -z "$APT_SIGNING_KEY" ]; then
+            echo "::error::The secret APT_SIGNING_KEY is missing. Make the key with Packaging/new-signing-key.ps1."
+            exit 1
+          fi
+          gpg --batch --import <<< "$APT_SIGNING_KEY"
+
+      - name: Build
+        shell: pwsh
+        run: |
+          ./package.ps1 -Runtime linux-arm64
+          ./package.ps1 -Runtime linux-x64
+
+      - name: Make the repository
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y apt-utils
+          mkdir repository
+          cp dist/*.deb repository/
+          bash Packaging/make-repository.sh repository
+
+      - name: Try to install from it
+        run: |
+          sudo install -m 644 repository/pitools.asc /etc/apt/keyrings/pitools.asc
+          echo "deb [signed-by=/etc/apt/keyrings/pitools.asc] file:$PWD/repository /" | sudo tee /etc/apt/sources.list.d/pitools.list
+          sudo apt-get update -o Dir::Etc::sourcelist=sources.list.d/pitools.list -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0 -o APT::Update::Error-Mode=any
+          sudo apt-get install -y --no-install-recommends pitools
+          health -v
+
+      # As a draft first, so that nobody gets half of a release.
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "PiTools ${GITHUB_REF_NAME#v}" --generate-notes repository/*
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest

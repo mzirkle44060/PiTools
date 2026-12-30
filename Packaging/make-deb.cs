@@ -8,7 +8,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 
 const string AppDir = "opt/dotnet-linux-utils";
-const string DocDir = "usr/share/doc/dotnet-linux-utils";
+const string DocDir = "usr/share/doc/pitools";
 const string PamFile = "etc/pam.d/webdevkit";
 const string ProfileScript = "etc/profile.d/dotnet-linux-utils.sh";
 const UnixFileMode Mode644 = (UnixFileMode)0b110_100_100;

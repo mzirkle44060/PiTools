@@ -1,12 +1,17 @@
-Package: dotnet-linux-utils
+Package: pitools
 Version: {version}
 Architecture: {architecture}
-Maintainer: z4labs.tech <root@localhost>
+Maintainer: z4labs.tech <mike.z@z4labs.tech>
+Homepage: https://github.com/mzirkle44060/PiTools
 Installed-Size: {size}
 Section: admin
 Priority: optional
 Depends: bash, sudo, grep, systemd, network-manager, hostapd, iw, tmux, htop, restic, rclone, openssh-client, nftables, iproute2, libc6, libpam0g, libgcc-s1, libstdc++6, libssl3 | libssl3t64
-Recommends: freeradius, i2c-tools, nvme-cli, raspi-utils | libraspberrypi-bin
+Recommends: i2c-tools, nvme-cli, raspi-utils | libraspberrypi-bin
+Suggests: freeradius
+Conflicts: dotnet-linux-utils
+Replaces: dotnet-linux-utils
+Provides: dotnet-linux-utils
 Description: Commands for looking after a Raspberry Pi over SSH
  Provides the health, services, disk, wifi, router, radius-users, peek-logs,
  tmux-keys, voltage, usbstatus, cls, login-screen, webdevkit, network, fan,

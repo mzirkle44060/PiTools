@@ -1,6 +1,19 @@
 # PiTools
 Headless PI
 
+## Install the current release
+On a 64-bit Raspberry Pi OS, Debian or Ubuntu. Once per Pi:
+
+```bash
+curl -fsSL https://github.com/mzirkle44060/PiTools/releases/latest/download/pitools.asc | sudo tee /etc/apt/keyrings/pitools.asc >/dev/null
+echo "deb [signed-by=/etc/apt/keyrings/pitools.asc] https://github.com/mzirkle44060/PiTools/releases/latest/download /" | sudo tee /etc/apt/sources.list.d/pitools.list
+sudo apt update && sudo apt install pitools
+```
+
+Then start the web app with `webdevkit on`, which also shows its address. New versions come with your system's other updates.
+
+## What it is
+
 Looks after Raspberry Pis that have no screen, keyboard or mouse. There are three ways in, and they work side by side:
 
 - **A tmux screen over SSH.** Log in, and your Pi's activity (`htop`), its live system log and a shell are side by side. If the connection drops, everything keeps running, and the next login brings you back to where you were.
@@ -26,7 +39,7 @@ login-screen claude on   # gives Claude its pane
 webdevkit on             # starts the web app, now and after every restart
 ```
 
-`webdevkit on` shows the address to open, such as `https://10.0.0.20:5443`. Log in there with your name and password on the Pi. The browser warns about the certificate the first time, because the Pi made it itself: `webdevkit cert` shows how to trust it. `webdevkit off` turns the web app off again.
+`webdevkit on` shows the address to open, such as `https://10.0.0.20:5443`. Log in there with your name and password on the Pi. Only users that may use `sudo` can change settings. The browser warns about the certificate the first time, because the Pi made it itself: `webdevkit cert` shows how to trust it. `webdevkit off` turns the web app off again.
 
 New to tmux? `tmux-keys` shows the keys that matter.
 
@@ -56,7 +69,7 @@ New to tmux? `tmux-keys` shows the keys that matter.
 - A 64-bit Raspberry Pi OS or Debian, version 12 or later. The hardware pages are made for the Raspberry Pi.
 - To build it: Windows with the .NET 10 SDK, and PowerShell. The Pi doesn't need .NET.
 
-## Install
+## Build it yourself
 Build the package and install it on a Pi over SSH, from Windows:
 
 ```powershell
@@ -72,10 +85,15 @@ Or build only the package, which ends up in `dist`:
 Copy it to the Pi, and install it there:
 
 ```bash
-sudo apt install ./dotnet-linux-utils_*_arm64.deb
+sudo apt install ./pitools_*_arm64.deb
 ```
 
-Then run `webdevkit on` on the Pi to start the web app and see its address. Log in with a user of the Pi. Only users that may use `sudo` can change settings.
+To publish a release, raise the version in `Directory.Build.props`, commit and push that, and then push a tag with the same version. GitHub builds, signs and publishes it:
+
+```powershell
+git tag v1.26.0
+git push origin v1.26.0
+```
 
 ## What is where
 

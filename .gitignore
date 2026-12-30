@@ -64,3 +64,4 @@ nunit-*.xml
 
 # Notes with keys or passwords. These must never reach GitHub.
 *[Kk]eys*.txt
+*signing-key*.asc

@@ -39,11 +39,16 @@ try {
     scp "dist/$package" "${Target}:"
     if ($LASTEXITCODE -ne 0) { throw 'Copying the package failed.' }
 
+    # Until version 1.25, the package had another name. Removing that one would also turn off the router, the web app and
+    # the firewall, so its script for that is replaced by one that does nothing.
+    $old = '/var/lib/dpkg/info/dotnet-linux-utils.prerm'
+    $keep = "if [ -e $old ]; then printf '#!/bin/sh\n' | sudo tee $old >/dev/null; fi"
+
     # A new system has no package lists yet, so apt can't find the dependencies without an update.
     # Carry on if the update fails: one broken source shouldn't block an install that doesn't need it.
     # --reinstall: apt otherwise skips a rebuilt package whose version has not changed.
     # -t: lets sudo ask for a password.
-    ssh -t $Target "sudo apt-get update; sudo apt-get install -y --reinstall --no-install-recommends ./$package && rm ./$package && wifi -v"
+    ssh -t $Target "$keep; sudo apt-get update; sudo apt-get install -y --reinstall --no-install-recommends ./$package && rm ./$package && wifi -v"
     if ($LASTEXITCODE -ne 0) { throw 'The installation failed. See the errors above.' }
 
     Write-Host "Deployed to $Target."

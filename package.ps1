@@ -4,7 +4,7 @@ Builds a .deb package that includes the .NET runtime.
 
 .DESCRIPTION
 Needs the .NET 10 SDK and access to nuget.org.
-Creates dist\dotnet-linux-utils_<version>_<architecture>.deb.
+Creates dist\pitools_<version>_<architecture>.deb.
 The version is set in Directory.Build.props, and the dependencies in Packaging\control.
 
 .PARAMETER Runtime
@@ -52,7 +52,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw "Building $project failed. See the errors above." }
     }
 
-    $package = "dotnet-linux-utils_${version}_$architecture.deb"
+    $package = "pitools_${version}_$architecture.deb"
     dotnet run Packaging/make-deb.cs $publish $version $architecture "dist/$package"
     if ($LASTEXITCODE -ne 0) { throw 'Creating the package failed.' }
 
