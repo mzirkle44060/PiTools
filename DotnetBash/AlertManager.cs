@@ -15,8 +15,10 @@ namespace DotnetBash;
 /// <param name="To">Who gets them.</param>
 /// <param name="Warnings">Whether to send warnings, and not only problems.</param>
 /// <param name="Muted">The names of checks that nobody wants to hear about.</param>
+/// <param name="Language">The code of the language that the emails are in, or null for English.</param>
 public sealed partial record AlertSettings(
-    bool On, string Server, int Port, string User, string From, IReadOnlyList<string> To, bool Warnings, IReadOnlyList<string> Muted)
+    bool On, string Server, int Port, string User, string From, IReadOnlyList<string> To, bool Warnings, IReadOnlyList<string> Muted,
+    string? Language = null)
 {
     public static readonly AlertSettings Default = new(false, "", 587, "", "", [], true, []);
 
@@ -145,9 +147,11 @@ public sealed class AlertManager(ICommandRunner runner, IReadOnlyList<string> se
             password = ReadPassword();
         }
 
-        await SendAsync(settings, password, $"Alerts work on {Environment.MachineName}",
-            $"This is a test. From now on, {Environment.MachineName} sends an email here when something goes wrong{(settings.Warnings ? "" : " badly")}, and when it is over.\n\n"
-            + "If the whole machine is off or has no internet, it can't send anything.\n", cancellationToken);
+        var texts = new Texts(settings.Language ?? "en");
+        await SendAsync(settings, password, texts.F($"Alerts work on {Environment.MachineName}"),
+            (settings.Warnings ? texts.F($"This is a test. From now on, {Environment.MachineName} sends an email here when something goes wrong, and when it is over.")
+                : texts.F($"This is a test. From now on, {Environment.MachineName} sends an email here when something goes badly wrong, and when it is over."))
+            + $"\n\n{texts["If the whole machine is off or has no internet, it can't send anything."]}\n", cancellationToken);
         RootFile.MakeFolder(Path.GetDirectoryName(Folder)!, everybodyReads: true);
         RootFile.Write(PasswordPath, password);
         (AlertReport.Read() with { LastSent = DateTimeOffset.Now, Problem = null }).Write();
@@ -198,7 +202,7 @@ public sealed class AlertManager(ICommandRunner runner, IReadOnlyList<string> se
             return true;
         }
 
-        var (subject, text) = Compose(news, crash, now);
+        var (subject, text) = Compose(news, crash, now, new Texts(settings.Language ?? "en"));
         try
         {
             await SendAsync(settings, ReadPassword(), subject, text, cancellationToken);
@@ -245,38 +249,38 @@ public sealed class AlertManager(ICommandRunner runner, IReadOnlyList<string> se
         return new News(fresh, reminders, known.Where(k => current.All(c => Key(c) != k.Name)).ToList(), next);
     }
 
-    internal static (string Subject, string Text) Compose(News news, Boot? crash, DateTimeOffset now)
+    internal static (string Subject, string Text) Compose(News news, Boot? crash, DateTimeOffset now, Texts texts)
     {
         string machine = Environment.MachineName;
         var text = new StringBuilder();
         if (crash is not null)
-            text.Append($"RESTARTED WITHOUT A NORMAL SHUTDOWN\n  At {crash.Time.ToLocalTime():HH:mm on dddd}. It crashed or lost power, unless somebody pulled the plug.\n  Check the power supply and its cable.\n\n");
+            text.Append($"{texts["RESTARTED WITHOUT A NORMAL SHUTDOWN"]}\n  {texts.Date(crash.Time, "ddd MMM d, HH:mm")}\n  {texts[BootRecord.CrashAdvice]}\n\n");
         foreach (var check in news.New.OrderByDescending(c => c.Level))
-            Add(check.Level == HealthLevel.Problem ? "PROBLEM" : "WARNING", check, null);
+            Add(texts[check.Level == HealthLevel.Problem ? "PROBLEM" : "WARNING"], check, null);
         foreach (var (check, since) in news.Reminders)
-            Add("STILL A PROBLEM", check, since);
+            Add(texts["STILL A PROBLEM"], check, since);
         foreach (var over in news.Over)
-            text.Append($"OVER: {over.Name}\n  It was: {over.Value}\n  It lasted {HealthReader.FormatDuration(now - over.Since)}.\n\n");
-        text.Append($"--\n{machine}, {now:yyyy-MM-dd HH:mm}\nhttps://{machine.ToLowerInvariant()}.local:{WebDevKitManager.HttpsPort}\nChange what you hear about on the Alerts page.\n");
+            text.Append($"{texts["OVER"]}: {texts[over.Name]}\n  {texts.F($"It was: {texts[over.Value]}")}\n  {texts.F($"It lasted {HealthReader.FormatDuration(now - over.Since)}.")}\n\n");
+        text.Append($"--\n{machine}, {now:yyyy-MM-dd HH:mm}\nhttps://{machine.ToLowerInvariant()}.local:{WebDevKitManager.HttpsPort}\n{texts["Change what you hear about on the Alerts page."]}\n");
 
         // The most important thing first, because phones show only the start.
         string[] parts =
         [
-            .. crash is null ? [] : new[] { "restarted without a normal shutdown" },
-            .. news.New.OrderByDescending(c => c.Level).Select(c => $"{(c.Level == HealthLevel.Problem ? "problem" : "warning")}: {c.Name}"),
-            .. news.Reminders.Select(r => $"still a problem: {r.Check.Name}"),
-            .. news.New.Count + news.Reminders.Count == 0 && crash is null ? news.Over.Select(o => $"over: {o.Name}") : []
+            .. crash is null ? [] : new[] { texts["restarted without a normal shutdown"] },
+            .. news.New.OrderByDescending(c => c.Level).Select(c => $"{texts[c.Level == HealthLevel.Problem ? "problem" : "warning"]}: {texts[c.Name]}"),
+            .. news.Reminders.Select(r => texts.F($"still a problem: {texts[r.Check.Name]}")),
+            .. news.New.Count + news.Reminders.Count == 0 && crash is null ? news.Over.Select(o => texts.F($"over: {texts[o.Name]}")) : []
         ];
-        string subject = $"{machine}, {parts[0]}{(parts.Length > 1 ? $" and {parts.Length - 1} more" : "")}";
+        string subject = $"{machine}, {(parts.Length > 1 ? texts.F($"{parts[0]} and {parts.Length - 1} more") : parts[0])}";
         return (string.Concat(subject.Select(c => char.IsControl(c) ? ' ' : c)), text.ToString());
 
         void Add(string label, HealthCheck check, DateTimeOffset? since)
         {
-            text.Append($"{label}: {check.Name}\n  {check.Value}\n");
+            text.Append($"{label}: {texts[check.Name]}\n  {texts[check.Value]}\n");
             if (since is not null)
-                text.Append($"  For {HealthReader.FormatDuration(now - since.Value)}.\n");
+                text.Append($"  {texts.F($"For {HealthReader.FormatDuration(now - since.Value)}.")}\n");
             if (check.Advice is not null)
-                text.Append($"  {check.Advice}\n");
+                text.Append($"  {texts[check.Advice]}\n");
             text.Append('\n');
         }
     }

@@ -28,26 +28,63 @@
     border-radius: 1rem;
     background: none;
     color: inherit;
-    text-align: right;
+    text-align: left;
 }
 
+/* The name is next to the pin, and what it does at the outer edge. The right side mirrors the left one. */
 .pin .text {
+    display: flex;
     flex: 1;
+    flex-direction: row-reverse;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0 0.4rem;
     min-width: 0;
     line-height: 1.1;
 }
 
 .pin.right {
     flex-direction: row-reverse;
-    text-align: left;
+}
+
+.text strong {
+    flex: none;
+}
+
+.pin.right .text {
+    flex-direction: row;
+}
+
+.pin.right .detail {
+    text-align: right;
 }
 
 .detail {
-    display: inline-block;
-    max-width: 100%;
+    min-width: 0;
     overflow-wrap: anywhere;
     font-size: 0.85em;
     color: var(--bs-secondary-color);
+}
+
+/* On a phone there is no room for both beside each other. */
+@media (max-width: 575.98px) {
+    .pin .text {
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 0;
+        text-align: right;
+    }
+
+    .pin.right .text {
+        flex-direction: column;
+        align-items: flex-start;
+        text-align: left;
+    }
+
+    .pin.right .detail {
+        text-align: left;
+    }
 }
 
 button.pin:hover {

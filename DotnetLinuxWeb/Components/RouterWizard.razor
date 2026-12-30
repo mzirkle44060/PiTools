@@ -1,24 +1,24 @@
 <section class="card mb-4">
     <div class="card-body">
-        <p class="text-secondary small mb-1">Step @(Steps.IndexOf(step) + 1) of @Steps.Count</p>
+        <p class="text-secondary small mb-1">@L.F($"Step {(Steps.IndexOf(step) + 1)} of {Steps.Count}")</p>
         <EditForm Model="this" OnSubmit="NextAsync" FormName="wizard">
             @switch (step)
             {
                 case Step.Kind:
                     <fieldset>
-                        <legend class="h5">What should this machine be?</legend>
+                        <legend class="h5">@L["What should this machine be?"]</legend>
                         <label class="choice @(accessPoint ? "" : "chosen")">
                             <input type="radio" name="kind" class="form-check-input" checked="@(!accessPoint)" @onchange="() => Choose(false)" />
-                            <span><strong>Router</strong><br />
-                            Makes its own network and gives out the addresses on it. Devices share this machine's internet connection, by Wi-Fi or cable.</span>
+                            <span><strong>@L["Router"]</strong><br />
+                            @L["Makes its own network and gives out the addresses on it. Devices share this machine's internet connection, by Wi-Fi or cable."]</span>
                         </label>
                         <label class="choice @(accessPoint ? "chosen" : "") @(CanBeAccessPoint ? "" : "text-secondary")">
                             <input type="radio" name="kind" class="form-check-input" checked="@accessPoint" disabled="@(!CanBeAccessPoint)" @onchange="() => Choose(true)" />
-                            <span><strong>Access point</strong><br />
-                            Adds Wi-Fi to the network you already have. Your own router keeps giving out the addresses, so every device can reach the others.
+                            <span><strong>@L["Access point"]</strong><br />
+                            @L["Adds Wi-Fi to the network you already have. Your own router keeps giving out the addresses, so every device can reach the others."]
                             @if (!CanBeAccessPoint)
                             {
-                                <br /><em>Needs both an Ethernet and a Wi-Fi port.</em>
+                                <br /><em>@L["Needs both an Ethernet and a Wi-Fi port."]</em>
                             }
                             </span>
                         </label>
@@ -27,80 +27,80 @@
 
                 case Step.Connection:
                     <fieldset>
-                        <legend class="h5">@(accessPoint ? "How is it connected to your network?" : "How is it connected?")</legend>
-                        <label for="from" class="form-label">@(accessPoint ? "Cable to your network" : "The internet comes in through")</label>
+                        <legend class="h5">@L[accessPoint ? "How is it connected to your network?" : "How is it connected?"]</legend>
+                        <label for="from" class="form-label">@L[accessPoint ? "Cable to your network" : "The internet comes in through"]</label>
                         <select id="from" class="form-select mb-3" @bind="from" @bind:after="AvoidSamePort">
                             @foreach (var port in Overview.Ports.Where(p => !accessPoint || !p.IsWifi))
                             {
-                                <option value="@port.Name">@Describe(port.Name)@(port.HasInternet ? ", has internet" : ", no internet now")</option>
+                                <option value="@port.Name">@Describe(port.Name)@L[port.HasInternet ? ", has internet" : ", no internet now"]</option>
                             }
                         </select>
-                        <label for="to" class="form-label">@(accessPoint ? "Wi-Fi for the access point" : "Devices connect through")</label>
+                        <label for="to" class="form-label">@L[accessPoint ? "Wi-Fi for the access point" : "Devices connect through"]</label>
                         <select id="to" class="form-select mb-3" @bind="to">
                             @foreach (var port in Overview.Ports.Where(p => p.Name != from && (!accessPoint || p.IsWifi)))
                             {
-                                <option value="@port.Name">@Describe(port.Name)@(port.IsWifi ? ": makes a Wi-Fi network" : ": a cable to a device or switch")</option>
+                                <option value="@port.Name">@Describe(port.Name)@L[port.IsWifi ? ": makes a Wi-Fi network" : ": a cable to a device or switch"]</option>
                             }
                         </select>
                         @if (!HasInternet(from))
                         {
-                            <p class="alert alert-info">@from has no internet yet. You can finish these steps now, and plug in its cable before turning it on.</p>
+                            <p class="alert alert-info">@L.F($"{from} has no internet yet. You can finish these steps now, and plug in its cable before turning it on.")</p>
                         }
                     </fieldset>
                     break;
 
                 case Step.Wifi:
                     <fieldset>
-                        <legend class="h5">The new Wi-Fi network</legend>
-                        <label for="wifi-name" class="form-label">Name</label>
+                        <legend class="h5">@L["The new Wi-Fi network"]</legend>
+                        <label for="wifi-name" class="form-label">@L["Name"]</label>
                         <input id="wifi-name" class="form-control mb-3" maxlength="32" required @bind="wifiName" />
-                        <label for="band" class="form-label">Band</label>
+                        <label for="band" class="form-label">@L["Band"]</label>
                         <select id="band" class="form-select mb-3" @bind="band">
-                            <option value="5">5 GHz, faster</option>
-                            <option value="2.4">2.4 GHz, reaches further</option>
+                            <option value="5">@L["5 GHz, faster"]</option>
+                            <option value="2.4">@L["2.4 GHz, reaches further"]</option>
                         </select>
                         <div class="form-check">
                             <input id="hidden" class="form-check-input" type="checkbox" @bind="hidden" />
-                            <label for="hidden" class="form-check-label">Hide the network</label>
+                            <label for="hidden" class="form-check-label">@L["Hide the network"]</label>
                         </div>
-                        <p class="form-text">It won't show up in lists of networks, so people have to type its name to join. This doesn't make it safer.</p>
-                        <p class="form-text">Everyone signs in with their own name and password. You add them under RADIUS users.</p>
+                        <p class="form-text">@L["It won't show up in lists of networks, so people have to type its name to join. This doesn't make it safer."]</p>
+                        <p class="form-text">@L["Everyone signs in with their own name and password. You add them under RADIUS users."]</p>
                     </fieldset>
                     break;
 
                 case Step.Address:
                     <fieldset>
-                        <legend class="h5">Its own network</legend>
-                        <label for="address" class="form-label">This machine's address there</label>
+                        <legend class="h5">@L["Its own network"]</legend>
+                        <label for="address" class="form-label">@L["This machine's address there"]</label>
                         <input id="address" class="form-control" required @bind="address" />
-                        <p class="form-text">The suggestion is fine unless you have a reason to change it. Devices get addresses in the same range.</p>
+                        <p class="form-text">@L["The suggestion is fine unless you have a reason to change it. Devices get addresses in the same range."]</p>
                     </fieldset>
                     break;
 
                 case Step.Review:
-                    <h2 class="h5">Is this right?</h2>
+                    <h2 class="h5">@L["Is this right?"]</h2>
                     <dl class="row mb-2">
-                        <dt class="col-sm-4">It will be</dt><dd class="col-sm-8">@(accessPoint ? "An access point" : "A router")</dd>
-                        <dt class="col-sm-4">@(accessPoint ? "Your network" : "Internet from")</dt><dd class="col-sm-8">@Describe(from)</dd>
-                        <dt class="col-sm-4">Devices connect through</dt><dd class="col-sm-8">@Describe(to)</dd>
+                        <dt class="col-sm-4">@L["It will be"]</dt><dd class="col-sm-8">@L[accessPoint ? "An access point" : "A router"]</dd>
+                        <dt class="col-sm-4">@L[accessPoint ? "Your network" : "Internet from"]</dt><dd class="col-sm-8">@Describe(from)</dd>
+                        <dt class="col-sm-4">@L["Devices connect through"]</dt><dd class="col-sm-8">@Describe(to)</dd>
                         @if (ToWifi)
                         {
-                            <dt class="col-sm-4">Wi-Fi network</dt><dd class="col-sm-8">@wifiName.Trim() (@band GHz@(hidden ? ", hidden" : ""))</dd>
+                            <dt class="col-sm-4">@L["Wi-Fi network"]</dt><dd class="col-sm-8">@L.F($"{wifiName.Trim()} ({band} GHz{(L[hidden ? ", hidden" : ""])})")</dd>
                         }
-                        <dt class="col-sm-4">Addresses</dt><dd class="col-sm-8">@(accessPoint ? "From your own router" : $"From this machine, {address.Trim()}")</dd>
+                        <dt class="col-sm-4">@L["Addresses"]</dt><dd class="col-sm-8">@L[accessPoint ? "From your own router" : $"From this machine, {address.Trim()}"]</dd>
                     </dl>
-                    <p class="form-text">Saving doesn't turn anything on yet.</p>
+                    <p class="form-text">@L["Saving doesn't turn anything on yet."]</p>
                     break;
             }
             <div class="d-flex gap-2 mt-3">
                 @if (step != Step.Kind)
                 {
-                    <button type="button" class="btn btn-outline-secondary" disabled="@Busy" @onclick="Back">Back</button>
+                    <button type="button" class="btn btn-outline-secondary" disabled="@Busy" @onclick="Back">@L["Back"]</button>
                 }
-                <button type="submit" class="btn btn-primary" disabled="@Busy">@(step == Step.Review ? "Save" : "Next")</button>
+                <button type="submit" class="btn btn-primary" disabled="@Busy">@L[step == Step.Review ? "Save" : "Next"]</button>
                 @if (Overview.Status.Settings is not null)
                 {
-                    <button type="button" class="btn btn-link" disabled="@Busy" @onclick="OnCancel">Cancel</button>
+                    <button type="button" class="btn btn-link" disabled="@Busy" @onclick="OnCancel">@L["Cancel"]</button>
                 }
             </div>
         </EditForm>

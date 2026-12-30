@@ -4,25 +4,25 @@
 
 <AppTitle Page="Health" />
 
-<h1 class="h2 mb-3">Health</h1>
+<h1 class="h2 mb-3">@L["Health"]</h1>
 
 @if (Snapshot is null)
 {
-    <p class="text-secondary">Reading this machine...</p>
+    <p class="text-secondary">@L["Reading this machine..."]</p>
 }
 else
 {
-    <h2 class="h5 mb-3">This machine</h2>
+    <h2 class="h5 mb-3">@L["This machine"]</h2>
     <div class="checks">
         @foreach (var check in Snapshot.Checks.OrderBy(c => c.Percent is not null))
         {
             <div @key="check.Name" class="card check check-@Color(check.Level)">
                 <div class="card-body py-2 px-3">
-                    <div class="small text-secondary">@check.Name</div>
-                    <div>@check.Value</div>
+                    <div class="small text-secondary">@L[check.Name]</div>
+                    <div>@L[check.Value]</div>
                     @if (check.Percent is double percent)
                     {
-                        <div class="progress mt-2" role="progressbar" aria-label="@check.Name" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@Meter(percent)">
+                        <div class="progress mt-2" role="progressbar" aria-label="@L[check.Name]" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@Meter(percent)">
                             <div class="progress-bar bg-@Color(check.Level)" style="width: @Meter(percent)%"></div>
                         </div>
                     }
@@ -31,17 +31,17 @@ else
         }
     </div>
 
-    <h2 class="h5 mt-4 mb-3">Services</h2>
+    <h2 class="h5 mt-4 mb-3">@L["Services"]</h2>
     @if (Snapshot.Services.Count == 0)
     {
-        <p class="text-secondary">None of the services listed in <code>/opt/dotnet-linux-utils/configuration.json</code> are installed here. An admin can change the list under Settings.</p>
+        <p class="text-secondary">@L.Html($"""None of the services listed in <code>/opt/dotnet-linux-utils/configuration.json</code> are installed here. An admin can change the list under Settings.""")</p>
     }
     else
     {
         <div class="table-responsive">
             <table class="table align-middle">
                 <thead>
-                    <tr><th>Service</th><th>State</th><th>Up for</th><th class="text-end">Memory</th><th class="text-end">Processor</th></tr>
+                    <tr><th>@L["Service"]</th><th>@L["State"]</th><th>@L["Up for"]</th><th class="text-end">@L["Memory"]</th><th class="text-end">@L["Processor"]</th></tr>
                 </thead>
                 <tbody>
                     @foreach (var service in Snapshot.Services)
@@ -58,7 +58,7 @@ else
                                 <ServiceBadge Service="service" />
                                 @if (service.Restarts > 0)
                                 {
-                                    <div class="small text-secondary">Restarted itself @(service.Restarts == 1 ? "once" : $"{service.Restarts} times")</div>
+                                    <div class="small text-secondary">@L[service.Restarts == 1 ? "Restarted itself once" : $"Restarted itself {service.Restarts} times"]</div>
                                 }
                             </td>
                             <td>@(service.Uptime is { } uptime ? HealthReader.FormatDuration(uptime) : "–")</td>
@@ -71,7 +71,7 @@ else
         </div>
     }
 
-    <p class="small text-secondary">Updated at @Snapshot.ReadAt.ToString("HH:mm:ss"), and every @RefreshSeconds seconds.</p>
+    <p class="small text-secondary">@L.F($"Updated at {(Snapshot.ReadAt.ToString("HH:mm:ss"))}, and every {RefreshSeconds} seconds.")</p>
 }
 
 @code {

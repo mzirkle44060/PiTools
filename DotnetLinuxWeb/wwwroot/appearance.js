@@ -38,4 +38,18 @@
             link.setAttribute(name, link.getAttribute(name).replace(/icons\/\w+\./, `icons/${icon}.`));
         }
     };
+
+    // The menus in the top row close like others do.
+    const closeMenus = (except) => {
+        for (const menu of document.querySelectorAll('details.menu[open]'))
+            if (!menu.contains(except))
+                menu.open = false;
+    };
+    document.addEventListener('click', event => closeMenus(event.target));
+    document.addEventListener('keydown', event => {
+        if (event.key !== 'Escape')
+            return;
+        document.querySelector('details.menu[open] > summary')?.focus();
+        closeMenus(null);
+    });
 })();

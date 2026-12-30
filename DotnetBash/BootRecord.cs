@@ -8,6 +8,8 @@ public sealed record Boot(DateTimeOffset Time, bool? Clean);
 /// <summary>Reads what Packaging/boot-record writes down about this machine's starts.</summary>
 public static class BootRecord
 {
+    internal const string CrashAdvice = "It crashed or lost power, unless somebody pulled the plug. Check the power supply and its cable.";
+
     private const string FilePath = "/var/lib/dotnet-linux-utils-boots/boots";
 
     public static IReadOnlyList<Boot> Read() => File.Exists(FilePath) ? Parse(File.ReadAllText(FilePath)) : [];
@@ -47,6 +49,6 @@ public static class BootRecord
             return new HealthCheck(HealthLevel.Ok, "Restarts", $"{value}, after a normal shutdown");
         return new HealthCheck(HealthLevel.Warning, "Restarts",
             $"{value}, {(unclean.Count == recent.Count ? "" : $"{unclean.Count} ")}without a normal shutdown. Last at {unclean[^1].Time.ToLocalTime():HH:mm}",
-            "It crashed or lost power, unless somebody pulled the plug. Check the power supply and its cable.");
+            CrashAdvice);
     }
 }

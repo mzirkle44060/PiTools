@@ -5,68 +5,68 @@
 
 <AppTitle Page="RADIUS users" />
 
-<h1 class="h2 mb-1">RADIUS users</h1>
-<p class="text-secondary">The people who can sign in through FreeRADIUS, such as on the router's Wi-Fi network.</p>
+<h1 class="h2 mb-1">@L["RADIUS users"]</h1>
+<p class="text-secondary">@L["The people who can sign in through FreeRADIUS, such as on the router's Wi-Fi network."]</p>
 
 <ChangeResult Busy="@Busy" Message="@Message" Failed="@Failed" />
 
 @if (!loaded)
 {
-    <p class="text-secondary">@(Message is null ? "Reading the users..." : "")</p>
+    <p class="text-secondary">@L[Message is null ? "Reading the users..." : ""]</p>
 }
 else if (users is null)
 {
-    <p class="alert alert-info">FreeRADIUS isn't installed on this machine. Install it with: <code>sudo apt install freeradius</code></p>
+    <p class="alert alert-info">@L.Html($"""FreeRADIUS isn't installed on this machine. Install it with: <code>sudo apt install freeradius</code>""")</p>
 }
 else
 {
     @if (deleting is not null)
     {
         <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2">
-            <span class="me-auto">Delete <strong>@deleting</strong>? They can't sign in any more.</span>
-            <button type="button" class="btn btn-danger btn-sm" @onclick="DeleteAsync">Delete</button>
-            <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="Close">Cancel</button>
+            <span class="me-auto">@L.Html($"""Delete <strong>{deleting}</strong>? They can't sign in any more.""")</span>
+            <button type="button" class="btn btn-danger btn-sm" @onclick="DeleteAsync">@L["Delete"]</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="Close">@L["Cancel"]</button>
         </div>
     }
     else if (editing)
     {
         <EditForm Model="this" OnSubmit="SaveAsync" FormName="user" class="card mb-4">
             <div class="card-body">
-                <h2 class="h5">@(changing is null ? "Add a user" : describing ? $"Description of {changing}" : $"New password for {changing}")</h2>
+                <h2 class="h5">@L[changing is null ? "Add a user" : describing ? $"Description of {changing}" : $"New password for {changing}"]</h2>
                 @if (changing is null)
                 {
-                    <label for="user-name" class="form-label">User name</label>
+                    <label for="user-name" class="form-label">@L["User name"]</label>
                     <input id="user-name" class="form-control mb-3" autocomplete="off" required maxlength="64" @bind="name" />
                 }
                 @if (changing is null || describing)
                 {
-                    <label for="user-description" class="form-label">Description (optional)</label>
-                    <input id="user-description" class="form-control mb-3" autocomplete="off" maxlength="200" placeholder="Such as whose device it is" @bind="description" />
+                    <label for="user-description" class="form-label">@L["Description (optional)"]</label>
+                    <input id="user-description" class="form-control mb-3" autocomplete="off" maxlength="200" placeholder="@L["Such as whose device it is"]" @bind="description" />
                 }
                 @if (!describing)
                 {
-                    <label for="user-password" class="form-label">Password</label>
+                    <label for="user-password" class="form-label">@L["Password"]</label>
                     <input id="user-password" type="password" class="form-control mb-1" autocomplete="new-password" required maxlength="128" @bind="password" />
-                    <p class="form-text">FreeRADIUS stores it readable, so use one that isn't used anywhere else. It can't be shown here later.</p>
+                    <p class="form-text">@L["FreeRADIUS stores it readable, so use one that isn't used anywhere else. It can't be shown here later."]</p>
                 }
-                <button type="submit" class="btn btn-primary">Save</button>
-                <button type="button" class="btn btn-outline-secondary" @onclick="Close">Cancel</button>
+                <button type="submit" class="btn btn-primary">@L["Save"]</button>
+                <button type="button" class="btn btn-outline-secondary" @onclick="Close">@L["Cancel"]</button>
             </div>
         </EditForm>
     }
     else if (Busy is null)
     {
-        <button type="button" class="btn btn-primary btn-sm mb-3" @onclick="() => Open(null)">Add a user</button>
+        <button type="button" class="btn btn-primary btn-sm mb-3" @onclick="() => Open(null)">@L["Add a user"]</button>
     }
 
     @if (users.Count == 0)
     {
-        <p>There are no users yet.</p>
+        <p>@L["There are no users yet."]</p>
     }
     else
     {
         <table class="table align-middle">
-            <thead><tr><th>User</th><th>Description</th><th></th></tr></thead>
+            <thead><tr><th>@L["User"]</th><th>@L["Description"]</th><th></th></tr></thead>
             <tbody>
                 @foreach (var user in users)
                 {
@@ -76,9 +76,9 @@ else
                         <td class="text-end">
                             @if (Busy is null)
                             {
-                                <button type="button" class="btn btn-outline-secondary btn-sm" aria-label="@($"Description of {user.Name}")" @onclick="() => Describe(user)">Description...</button>
-                                <button type="button" class="btn btn-outline-secondary btn-sm" aria-label="@($"New password for {user.Name}")" @onclick="() => Open(user.Name)">New password...</button>
-                                <button type="button" class="btn btn-outline-danger btn-sm" aria-label="@($"Delete {user.Name}")" @onclick="() => AskToDelete(user.Name)">Delete...</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm" aria-label="@L.F($"Description of {user.Name}")" @onclick="() => Describe(user)">@L["Description..."]</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm" aria-label="@L.F($"New password for {user.Name}")" @onclick="() => Open(user.Name)">@L["New password..."]</button>
+                                <button type="button" class="btn btn-outline-danger btn-sm" aria-label="@L.F($"Delete {user.Name}")" @onclick="() => AskToDelete(user.Name)">@L["Delete..."]</button>
                             }
                         </td>
                     </tr>
@@ -89,11 +89,11 @@ else
 
     <EditForm Model="this" OnSubmit="SaveGreetingAsync" FormName="greeting" class="card">
         <div class="card-body">
-            <h2 class="h5">Greeting</h2>
-            <label for="greeting" class="form-label">What users are told when they sign in</label>
+            <h2 class="h5">@L["Greeting"]</h2>
+            <label for="greeting" class="form-label">@L["What users are told when they sign in"]</label>
             <input id="greeting" class="form-control" autocomplete="off" required maxlength="@RadiusUserStore.MaxGreeting" @bind="greeting" />
-            <p class="form-text">Not every device shows it. Users who are here already get the new one too.</p>
-            <button type="submit" class="btn btn-outline-primary btn-sm" disabled="@(Busy is not null)">Save greeting</button>
+            <p class="form-text">@L["Not every device shows it. Users who are here already get the new one too."]</p>
+            <button type="submit" class="btn btn-outline-primary btn-sm" disabled="@(Busy is not null)">@L["Save greeting"]</button>
         </div>
     </EditForm>
 }

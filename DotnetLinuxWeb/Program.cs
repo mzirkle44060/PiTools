@@ -1,3 +1,4 @@
+using System.Globalization;
 using DotnetBash;
 using DotnetLinuxWeb.Accounts;
 using DotnetLinuxWeb.Components;
@@ -33,8 +34,8 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.Cookie.SameSite = SameSiteMode.Strict;
         options.LoginPath = "/login";
         options.AccessDeniedPath = "/login";
-        // The same time as an admin's ticket, and not extended by use, so that the two end together.
-        options.ExpireTimeSpan = OperatingSystem.IsLinux() ? SystemLogin.Lifetime : TimeSpan.FromHours(8);
+        // Not extended by use.
+        options.ExpireTimeSpan = Roles.Lifetime;
         options.SlidingExpiration = false;
     });
 // Every page needs a login unless it says [AllowAnonymous].
@@ -43,6 +44,8 @@ builder.Services.AddAuthorizationBuilder()
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<LoginGuard>();
+builder.Services.AddSingleton(services => new SignInLog(stateFolder, TimeProvider.System, services.GetRequiredService<ILogger<SignInLog>>()));
+builder.Services.AddSingleton<Texts>();
 
 // The settings that the command line utilities use too, one folder up in the package.
 builder.Configuration.AddJsonFile(
@@ -82,6 +85,14 @@ if (!app.Environment.IsDevelopment())
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseHttpsRedirection();
 
+// Pages that stay connected keep the language that they were opened with.
+app.Use(async (context, next) =>
+{
+    var language = Texts.Find(context.Request.Cookies[WebTexts.Cookie]) ?? Texts.Choose(context.Request.Headers.AcceptLanguage);
+    CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language.Code);
+    await next(context);
+});
+
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
@@ -109,6 +120,16 @@ app.MapGet(PiNetwork.Path, async Task<IResult> (HttpContext context, MachineMoni
     context.Response.Headers[PiNetwork.ProofHeader] = proof;
     return TypedResults.Text(body, "application/json");
 }).AllowAnonymous().DisableHttpMetrics();
+
+app.MapGet("/language", (HttpContext context, string? to, string? back) =>
+{
+    if (Texts.Find(to) is { } language)
+        context.Response.Cookies.Append(WebTexts.Cookie, language.Code, new()
+        {
+            MaxAge = TimeSpan.FromDays(400), HttpOnly = true, Secure = true, SameSite = SameSiteMode.Lax, IsEssential = true
+        });
+    return TypedResults.LocalRedirect(WebTexts.IsLocal(back) ? back! : "/");
+}).AllowAnonymous();
 
 // All values behind the graphs, for a spreadsheet.
 app.MapGet("/history.csv", IResult (HistoryStore history, int? days) =>

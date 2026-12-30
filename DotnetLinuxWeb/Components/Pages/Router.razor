@@ -7,34 +7,34 @@
 
 @if (overview is null)
 {
-    <h1 class="h2 mb-3">Router</h1>
+    <h1 class="h2 mb-3">@L["Router"]</h1>
     <ChangeResult Busy="@Busy" Message="@Message" Failed="@Failed" />
-    <p class="text-secondary">@(Message is null ? "Reading the router..." : "")</p>
+    <p class="text-secondary">@L[Message is null ? "Reading the router..." : ""]</p>
 }
 else
 {
     var state = overview.Status;
 
     <header class="d-flex flex-wrap align-items-center gap-3 mb-1">
-        <h1 class="h2 mb-0">@(state.Settings is { AccessPoint: true } && !editing ? "Access point" : "Router")</h1>
-        <span class="badge text-bg-@(state.On ? state.Problem is null ? "success" : "danger" : "secondary")">@(state.On ? "On" : "Off")</span>
+        <h1 class="h2 mb-0">@L[state.Settings is { AccessPoint: true } && !editing ? "Access point" : "Router"]</h1>
+        <span class="badge text-bg-@(state.On ? state.Problem is null ? "success" : "danger" : "secondary")">@L[state.On ? "On" : "Off"]</span>
     </header>
     <p class="text-secondary">
-        @(state.Settings is { AccessPoint: true } && !editing
+        @L[state.Settings is { AccessPoint: true } && !editing
             ? "Adds Wi-Fi to the network you already have."
-            : "Shares this machine's internet connection, or adds Wi-Fi to the network you already have.")
+            : "Shares this machine's internet connection, or adds Wi-Fi to the network you already have."]
     </p>
 
     <UndoNotice Undo="@Undo" Disabled="@(Busy is not null)" OnKeep="KeepAsync" OnUndone="LoadAsync" />
     <ChangeResult Busy="@Busy" Message="@Message" Failed="@Failed" />
     @if (state.On && state.Problem is not null)
     {
-        <p class="alert alert-danger">@state.Problem</p>
+        <p class="alert alert-danger">@L[state.Problem]</p>
     }
 
     @if (overview.Ports.Count < 2 && !state.On)
     {
-        <p class="alert alert-info">Sharing needs two network ports, such as Ethernet and Wi-Fi. This machine has @(overview.Ports.Count == 0 ? "none" : $"only {overview.Ports[0].Name}").</p>
+        <p class="alert alert-info">@L.F($"""Sharing needs two network ports, such as Ethernet and Wi-Fi. This machine has {(L[overview.Ports.Count == 0 ? "none" : $"only {overview.Ports[0].Name}"])}.""")</p>
     }
     else if (editing)
     {
@@ -43,13 +43,13 @@ else
     else if (state.Settings is { } settings)
     {
         <dl class="row mb-3">
-            <dt class="col-sm-3">@(settings.AccessPoint ? "Your network" : "Internet from")</dt><dd class="col-sm-9">@Describe(settings.From)</dd>
-            <dt class="col-sm-3">Shared through</dt><dd class="col-sm-9">@Describe(settings.To)</dd>
+            <dt class="col-sm-3">@L[settings.AccessPoint ? "Your network" : "Internet from"]</dt><dd class="col-sm-9">@Describe(settings.From)</dd>
+            <dt class="col-sm-3">@L["Shared through"]</dt><dd class="col-sm-9">@Describe(settings.To)</dd>
             @if (settings.WifiName is not null)
             {
-                <dt class="col-sm-3">Wi-Fi network</dt><dd class="col-sm-9">@settings.WifiName (@(settings.FiveGigahertz ? "5" : "2.4") GHz@(settings.Hidden ? ", hidden" : ""))</dd>
+                <dt class="col-sm-3">@L["Wi-Fi network"]</dt><dd class="col-sm-9">@L.F($"{settings.WifiName} ({(settings.FiveGigahertz ? "5" : "2.4")} GHz{(L[settings.Hidden ? ", hidden" : ""])})")</dd>
             }
-            <dt class="col-sm-3">Address</dt><dd class="col-sm-9">@(settings.AccessPoint ? "Given out by your own router" : settings.Address)</dd>
+            <dt class="col-sm-3">@L["Address"]</dt><dd class="col-sm-9">@L[settings.AccessPoint ? "Given out by your own router" : settings.Address]</dd>
         </dl>
 
         @if (confirming)
@@ -59,69 +59,65 @@ else
                     @if (settings.AccessPoint)
                     {
                         <text>
-                            Turn the access point @(state.On ? "off" : "on")? This machine's own connection stops for up to a minute, and so does this page.
+                            @L[state.On ? "Turn the access point off?" : "Turn the access point on?"] @L["This machine's own connection stops for up to a minute, and so does this page."]
                             @if (!state.On)
                             {
-                                <text>Afterwards, choose <strong>Keep the change</strong> within 2 minutes, or it turns itself off again. If this page doesn't
-                                come back, open <strong>https://@(Environment.MachineName.ToLowerInvariant()).local:@WebDevKitManager.HttpsPort/router</strong>.</text>
+                                <text>@L.Html($"""Afterwards, choose <strong>Keep the change</strong> within 2 minutes, or it turns itself off again. If this page doesn't come back, open <strong>https://{(Environment.MachineName.ToLowerInvariant())}.local:{WebDevKitManager.HttpsPort}/router</strong>.""")</text>
                             }
                         </text>
                     }
                     else if (state.On)
                     {
-                        <text>Turn the router off? Everyone using it loses their connection@(settings.WifiName is null ? "" : $", and {settings.To} goes back to normal use").</text>
+                        <text>@(settings.WifiName is null ? L["Turn the router off? Everyone using it loses their connection."] : L.F($"Turn the router off? Everyone using it loses their connection, and {settings.To} goes back to normal use."))</text>
                     }
                     else
                     {
-                        <text>Turn the router on? @(settings.WifiName is null ? $"Only a device or access point may be plugged into {settings.To}, not another network." : $"{settings.To} leaves the network it is on now.")</text>
+                        <text>@L["Turn the router on?"] @(settings.WifiName is null ? L.F($"Only a device or access point may be plugged into {settings.To}, not another network.") : L.F($"{settings.To} leaves the network it is on now."))</text>
                     }
                 </span>
-                <button type="button" class="btn btn-danger btn-sm" @onclick="ToggleAsync">Turn @(state.On ? "off" : "on")</button>
-                <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => confirming = false">Cancel</button>
+                <button type="button" class="btn btn-danger btn-sm" @onclick="ToggleAsync">@L[state.On ? "Turn off" : "Turn on"]</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => confirming = false">@L["Cancel"]</button>
             </div>
         }
         else if (Busy is null)
         {
             <div class="d-flex flex-wrap gap-2 mb-3">
-                <button type="button" class="btn btn-@(state.On ? "outline-danger" : "primary") btn-sm" @onclick="AskToConfirm">Turn @(state.On ? "off" : "on")...</button>
+                <button type="button" class="btn btn-@(state.On ? "outline-danger" : "primary") btn-sm" @onclick="AskToConfirm">@L[state.On ? "Turn off..." : "Turn on..."]</button>
                 @if (!state.On)
                 {
-                    <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="Edit">Set it up again</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="Edit">@L["Set it up again"]</button>
                 }
-                <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="RefreshAsync">Refresh</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="RefreshAsync">@L["Refresh"]</button>
             </div>
         }
 
         @if (settings.WifiName is not null)
         {
-            <h2 class="h5 mt-4">Setting up people's devices</h2>
+            <h2 class="h5 mt-4">@L["Setting up people's devices"]</h2>
             <p>
-                Add each person under <a href="radius-users">RADIUS users</a>. On their device, install
-                <a href="router/certificate" download="router-ca.crt">the certificate</a> as a trusted Wi-Fi certificate and give
-                <strong>@Environment.MachineName</strong> as the domain. That way it never sends a password to somebody else's
-                network with the same name.
+                @L.Html($"""Add each person under <a href="radius-users">RADIUS users</a>. On their device, install <a href="router/certificate" download="router-ca.crt">the certificate</a> as a trusted Wi-Fi certificate and give <strong>{Environment.MachineName}</strong> as the domain. That way it never sends a password to somebody else's network with the same name.""")
             </p>
         }
 
         @if (state.On)
         {
-            <h2 class="h5 mt-4">Connected devices</h2>
+            <h2 class="h5 mt-4">@L["Connected devices"]</h2>
             @if (state.Clients.Count == 0)
             {
-                <p class="text-secondary">No devices are connected.</p>
+                <p class="text-secondary">@L["No devices are connected."]</p>
             }
             else
             {
                 <div class="table-responsive">
                     <table class="table align-middle">
-                        <thead><tr><th>Device</th>@if (settings.WifiName is not null) {<th>User</th>}<th>Address</th><th>Hardware</th><th></th></tr></thead>
+                        <thead><tr><th>@L["Device"]</th>@if (settings.WifiName is not null) {<th>@L["User"]</th>}<th>@L["Address"]</th><th>@L["Hardware"]</th><th></th></tr></thead>
                         <tbody>
                             @foreach (var client in state.Clients)
                             {
                                 <tr><td>@client.Name</td>@if (settings.WifiName is not null) {<td>@client.User</td>}<td>@client.Address</td><td class="text-secondary">@client.HardwareAddress</td><td class="text-end">
                                     @if (Busy is null && !settings.AccessPoint && overview.Lan.Reservations.All(r => r.HardwareAddress != client.HardwareAddress.ToLowerInvariant()))
                                     {
-                                        <button type="button" class="btn btn-outline-secondary btn-sm" aria-label="@($"Reserve an address for {client.Name}")" @onclick="() => OpenReservation(client)">Reserve...</button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm" aria-label="@L.F($"Reserve an address for {client.Name}")" @onclick="() => OpenReservation(client)">@L["Reserve..."]</button>
                                     }
                                 </td></tr>
                             }
@@ -133,36 +129,36 @@ else
 
         @if (!settings.AccessPoint)
         {
-            <h2 class="h5 mt-4">Reserved addresses</h2>
-            <p class="text-secondary">These devices always get the same address, so you can rely on it.</p>
+            <h2 class="h5 mt-4">@L["Reserved addresses"]</h2>
+            <p class="text-secondary">@L["These devices always get the same address, so you can rely on it."]</p>
             @if (reservation is not null)
             {
                 <EditForm Model="this" OnSubmit="ReserveAsync" FormName="reserve" class="card mb-3">
                     <div class="card-body">
-                        <label for="reserve-hardware" class="form-label">Hardware (MAC) address</label>
-                        <input id="reserve-hardware" class="form-control mb-3" required placeholder="3c:22:fb:01:02:03" @bind="reservation.Hardware" />
-                        <label for="reserve-address" class="form-label">Address</label>
+                        <label for="reserve-hardware" class="form-label">@L["Hardware (MAC) address"]</label>
+                        <input id="reserve-hardware" class="form-control mb-3" required placeholder="@L["3c:22:fb:01:02:03"]" @bind="reservation.Hardware" />
+                        <label for="reserve-address" class="form-label">@L["Address"]</label>
                         <input id="reserve-address" class="form-control mb-3" required placeholder="@settings.Address.Split('/')[0]" @bind="reservation.Address" />
-                        <label for="reserve-name" class="form-label">Name (optional)</label>
-                        <input id="reserve-name" class="form-control mb-3" maxlength="63" placeholder="printer" @bind="reservation.Name" />
+                        <label for="reserve-name" class="form-label">@L["Name (optional)"]</label>
+                        <input id="reserve-name" class="form-control mb-3" maxlength="63" placeholder="@L["printer"]" @bind="reservation.Name" />
                         @if (state.On)
                         {
-                            <p class="form-text">Saving interrupts everyone for a few seconds. The device gets this address the next time it connects.</p>
+                            <p class="form-text">@L["Saving interrupts everyone for a few seconds. The device gets this address the next time it connects."]</p>
                         }
-                        <button type="submit" class="btn btn-primary" disabled="@(Busy is not null)">Save</button>
-                        <button type="button" class="btn btn-outline-secondary" @onclick="CloseForms">Cancel</button>
+                        <button type="submit" class="btn btn-primary" disabled="@(Busy is not null)">@L["Save"]</button>
+                        <button type="button" class="btn btn-outline-secondary" @onclick="CloseForms">@L["Cancel"]</button>
                     </div>
                 </EditForm>
             }
             else if (Busy is null)
             {
-                <button type="button" class="btn btn-outline-secondary btn-sm mb-3" @onclick="() => OpenReservation(null)">Reserve an address</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm mb-3" @onclick="() => OpenReservation(null)">@L["Reserve an address"]</button>
             }
             @if (overview.Lan.Reservations.Count > 0)
             {
                 <div class="table-responsive">
                     <table class="table align-middle">
-                        <thead><tr><th>Address</th><th>Name</th><th>Hardware</th><th></th></tr></thead>
+                        <thead><tr><th>@L["Address"]</th><th>@L["Name"]</th><th>@L["Hardware"]</th><th></th></tr></thead>
                         <tbody>
                             @foreach (var item in overview.Lan.Reservations)
                             {
@@ -171,7 +167,7 @@ else
                                     <td class="text-end">
                                         @if (Busy is null)
                                         {
-                                            <button type="button" class="btn btn-outline-danger btn-sm" aria-label="@($"Remove {item.Address}")" @onclick="() => UnreserveAsync(item)">Remove</button>
+                                            <button type="button" class="btn btn-outline-danger btn-sm" aria-label="@L.F($"Remove {item.Address}")" @onclick="() => UnreserveAsync(item)">@L["Remove"]</button>
                                         }
                                     </td>
                                 </tr>
@@ -181,35 +177,35 @@ else
                 </div>
             }
 
-            <h2 class="h5 mt-4">DHCP and DNS</h2>
+            <h2 class="h5 mt-4">@L["DHCP and DNS"]</h2>
             @if (editingLan)
             {
                 <EditForm Model="this" OnSubmit="SaveLanAsync" FormName="lan" class="card mb-3">
                     <div class="card-body">
-                        <label for="dns" class="form-label">DNS servers</label>
-                        <input id="dns" class="form-control" placeholder="The same as this machine" @bind="dns" />
-                        <p class="form-text">Such as 1.1.1.1, 9.9.9.9. Leave it empty to use this machine's.</p>
-                        <label for="domain" class="form-label">Ending for local names</label>
+                        <label for="dns" class="form-label">@L["DNS servers"]</label>
+                        <input id="dns" class="form-control" placeholder="@L["The same as this machine"]" @bind="dns" />
+                        <p class="form-text">@L["Such as 1.1.1.1, 9.9.9.9. Leave it empty to use this machine's."]</p>
+                        <label for="domain" class="form-label">@L["Ending for local names"]</label>
                         <input id="domain" class="form-control" @bind="domain" />
-                        <p class="form-text">With "lan", devices find each other as printer.lan. Leave it empty for no such names.</p>
+                        <p class="form-text">@L["With \"lan\", devices find each other as printer.lan. Leave it empty for no such names."]</p>
                         <div class="row">
                             <div class="col-sm-6">
-                                <label for="first" class="form-label">First address to give out</label>
-                                <input id="first" class="form-control" placeholder="Automatic" @bind="first" />
+                                <label for="first" class="form-label">@L["First address to give out"]</label>
+                                <input id="first" class="form-control" placeholder="@L["Automatic"]" @bind="first" />
                             </div>
                             <div class="col-sm-6">
-                                <label for="last" class="form-label">Last address to give out</label>
-                                <input id="last" class="form-control" placeholder="Automatic" @bind="last" />
+                                <label for="last" class="form-label">@L["Last address to give out"]</label>
+                                <input id="last" class="form-control" placeholder="@L["Automatic"]" @bind="last" />
                             </div>
                         </div>
-                        <label for="lease" class="form-label mt-3">Devices keep an address for (minutes)</label>
+                        <label for="lease" class="form-label mt-3">@L["Devices keep an address for (minutes)"]</label>
                         <input id="lease" type="number" min="2" max="525600" required class="form-control mb-3" @bind="lease" />
                         @if (state.On)
                         {
-                            <p class="form-text">Saving interrupts everyone for a few seconds.</p>
+                            <p class="form-text">@L["Saving interrupts everyone for a few seconds."]</p>
                         }
-                        <button type="submit" class="btn btn-primary" disabled="@(Busy is not null)">Save</button>
-                        <button type="button" class="btn btn-outline-secondary" @onclick="CloseForms">Cancel</button>
+                        <button type="submit" class="btn btn-primary" disabled="@(Busy is not null)">@L["Save"]</button>
+                        <button type="button" class="btn btn-outline-secondary" @onclick="CloseForms">@L["Cancel"]</button>
                     </div>
                 </EditForm>
             }
@@ -217,14 +213,14 @@ else
             {
                 var lan = overview.Lan;
                 <dl class="row mb-3">
-                    <dt class="col-sm-3">DNS servers</dt><dd class="col-sm-9">@(lan.DnsServers.Count == 0 ? "The same as this machine" : string.Join(", ", lan.DnsServers))</dd>
-                    <dt class="col-sm-3">Local names</dt><dd class="col-sm-9">@(lan.Domain.Length == 0 ? "None" : $"Such as printer.{lan.Domain}")</dd>
-                    <dt class="col-sm-3">Addresses</dt><dd class="col-sm-9">@(lan.FirstAddress is null ? "Automatic" : $"{lan.FirstAddress} to {lan.LastAddress}")</dd>
-                    <dt class="col-sm-3">Kept for</dt><dd class="col-sm-9">@lan.LeaseMinutes minutes</dd>
+                    <dt class="col-sm-3">@L["DNS servers"]</dt><dd class="col-sm-9">@L[lan.DnsServers.Count == 0 ? "The same as this machine" : string.Join(", ", lan.DnsServers)]</dd>
+                    <dt class="col-sm-3">@L["Local names"]</dt><dd class="col-sm-9">@L[lan.Domain.Length == 0 ? "None" : $"Such as printer.{lan.Domain}"]</dd>
+                    <dt class="col-sm-3">@L["Addresses"]</dt><dd class="col-sm-9">@L[lan.FirstAddress is null ? "Automatic" : $"{lan.FirstAddress} to {lan.LastAddress}"]</dd>
+                    <dt class="col-sm-3">@L["Kept for"]</dt><dd class="col-sm-9">@L.F($"{lan.LeaseMinutes} minutes")</dd>
                 </dl>
                 @if (Busy is null)
                 {
-                    <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="EditLan">Change</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="EditLan">@L["Change"]</button>
                 }
             }
         }

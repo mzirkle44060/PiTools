@@ -7,42 +7,42 @@
 <AppTitle Page="Alerts" />
 
 <div class="d-flex align-items-center gap-3 mb-1">
-    <h1 class="h2 mb-0">Alerts</h1>
+    <h1 class="h2 mb-0">@L["Alerts"]</h1>
     @if (overview is not null)
     {
-        <span class="badge text-bg-@(overview.Settings.On ? "success" : "secondary")">@(overview.Settings.On ? "On" : "Off")</span>
+        <span class="badge text-bg-@(overview.Settings.On ? "success" : "secondary")">@L[overview.Settings.On ? "On" : "Off"]</span>
     }
 </div>
-<p class="text-secondary">An email when something goes wrong on this machine, and another when it is over.</p>
+<p class="text-secondary">@L["An email when something goes wrong on this machine, and another when it is over."]</p>
 
 <ChangeResult Busy="@Busy" Message="@Message" Failed="@Failed" />
 
 @if (overview is null)
 {
-    <p class="text-secondary">@(Message is null ? "Reading the alerts..." : "")</p>
+    <p class="text-secondary">@L[Message is null ? "Reading the alerts..." : ""]</p>
 }
 else
 {
     @if (overview.Settings.On && overview.Report.Check(DateTimeOffset.Now) is { } state)
     {
-        <p class="@(state.Level == HealthLevel.Ok ? "" : "alert alert-warning")">@state.Value.</p>
+        <p class="@(state.Level == HealthLevel.Ok ? "" : "alert alert-warning")">@L[state.Value].</p>
     }
 
     <section class="card mb-3">
         <div class="card-body">
-            <h2 class="h5">Email</h2>
+            <h2 class="h5">@L["Email"]</h2>
             <EditForm Model="this" OnSubmit="SaveAsync" FormName="alerts">
                 <div class="mb-3">
-                    <label class="form-label" for="to">Send to</label>
-                    <input id="to" class="form-control" required autocomplete="off" inputmode="email" autocapitalize="none" placeholder="you@example.com" @bind="to" />
-                    <div class="form-text">Several addresses are possible, separated by commas.</div>
+                    <label class="form-label" for="to">@L["Send to"]</label>
+                    <input id="to" class="form-control" required autocomplete="off" inputmode="email" autocapitalize="none" placeholder="@L["you@example.com"]" @bind="to" />
+                    <div class="form-text">@L["Several addresses are possible, separated by commas."]</div>
                 </div>
                 <div class="mb-3">
-                    <label class="form-label" for="provider">Send from an account at</label>
+                    <label class="form-label" for="provider">@L["Send from an account at"]</label>
                     <select id="provider" class="form-select" @bind="provider" @bind:after="ProviderChosen">
                         @foreach (var known in Providers)
                         {
-                            <option value="@known.Name">@known.Name</option>
+                            <option value="@known.Name">@L[known.Name]</option>
                         }
                     </select>
                     @if (Provider.Help is { } help)
@@ -51,7 +51,7 @@ else
                             @help
                             @if (Provider.Link is { } link)
                             {
-                                <a href="@link" target="_blank" rel="noopener" class="ms-1">Make one</a>
+                                <a href="@link" target="_blank" rel="noopener" class="ms-1">@L["Make one"]</a>
                             }
                         </div>
                     }
@@ -59,20 +59,20 @@ else
                 @if (Provider.Server is null)
                 {
                     <div class="row g-3 mb-3">
-                        <div class="col-8"><label class="form-label" for="server">Server</label><input id="server" class="form-control" required autocomplete="off" autocapitalize="none" placeholder="smtp.example.com" @bind="server" /></div>
-                        <div class="col-4"><label class="form-label" for="port">Port</label><input id="port" type="number" class="form-control" min="1" max="65535" required @bind="port" /></div>
-                        <div class="col-12"><label class="form-label" for="from">From</label><input id="from" class="form-control" autocomplete="off" inputmode="email" autocapitalize="none" placeholder="The same as the user" @bind="from" /></div>
+                        <div class="col-8"><label class="form-label" for="server">@L["Server"]</label><input id="server" class="form-control" required autocomplete="off" autocapitalize="none" placeholder="@L["smtp.example.com"]" @bind="server" /></div>
+                        <div class="col-4"><label class="form-label" for="port">@L["Port"]</label><input id="port" type="number" class="form-control" min="1" max="65535" required @bind="port" /></div>
+                        <div class="col-12"><label class="form-label" for="from">@L["From"]</label><input id="from" class="form-control" autocomplete="off" inputmode="email" autocapitalize="none" placeholder="@L["The same as the user"]" @bind="from" /></div>
                     </div>
                 }
                 <div class="row g-3 mb-3">
-                    <div class="col-sm-6"><label class="form-label" for="login">@(Provider.Server is null ? "User" : "Address there")</label><input id="login" class="form-control" required autocomplete="off" inputmode="email" autocapitalize="none" @bind="user" /></div>
-                    <div class="col-sm-6"><label class="form-label" for="mail-password">@(Provider.Server is null ? "Password" : "App password")</label><input id="mail-password" type="password" class="form-control" required="@(!overview.HasPassword)" autocomplete="new-password" placeholder="@(overview.HasPassword ? "Stored. Empty keeps it" : "")" @bind="password" /></div>
+                    <div class="col-sm-6"><label class="form-label" for="login">@L[Provider.Server is null ? "User" : "Address there"]</label><input id="login" class="form-control" required autocomplete="off" inputmode="email" autocapitalize="none" @bind="user" /></div>
+                    <div class="col-sm-6"><label class="form-label" for="mail-password">@L[Provider.Server is null ? "Password" : "App password"]</label><input id="mail-password" type="password" class="form-control" required="@(!overview.HasPassword)" autocomplete="new-password" placeholder="@L[overview.HasPassword ? "Stored. Empty keeps it" : ""]" @bind="password" /></div>
                 </div>
-                <div class="form-check mb-3"><input id="warnings" type="checkbox" class="form-check-input" @bind="warnings" /><label class="form-check-label" for="warnings">Also send warnings, such as a disk that is getting full, and not only problems</label></div>
-                <button type="submit" class="btn btn-primary" disabled="@(Busy is not null)">@(overview.Settings.On ? "Save and send a test" : "Send a test and turn on")</button>
+                <div class="form-check mb-3"><input id="warnings" type="checkbox" class="form-check-input" @bind="warnings" /><label class="form-check-label" for="warnings">@L["Also send warnings, such as a disk that is getting full, and not only problems"]</label></div>
+                <button type="submit" class="btn btn-primary" disabled="@(Busy is not null)">@L[overview.Settings.On ? "Save and send a test" : "Send a test and turn on"]</button>
                 @if (overview.Settings.On)
                 {
-                    <button type="button" class="btn btn-outline-secondary" disabled="@(Busy is not null)" @onclick="TurnOffAsync">Turn off</button>
+                    <button type="button" class="btn btn-outline-secondary" disabled="@(Busy is not null)" @onclick="TurnOffAsync">@L["Turn off"]</button>
                 }
             </EditForm>
         </div>
@@ -80,25 +80,25 @@ else
 
     <section class="card mb-3">
         <div class="card-body">
-            <h2 class="h5">What you hear about</h2>
-            <p>Services that stop, high temperature, low voltage, full disks, worn drives, failed or missing backups, and restarts without a normal shutdown. This machine is checked every 5 minutes, and problems that stay are repeated once a day.</p>
-            <p class="text-secondary">If the whole machine is off or has no internet, it can't send anything. You hear about it once it is back.</p>
+            <h2 class="h5">@L["What you hear about"]</h2>
+            <p>@L["Services that stop, high temperature, low voltage, full disks, worn drives, failed or missing backups, and restarts without a normal shutdown. This machine is checked every 5 minutes, and problems that stay are repeated once a day."]</p>
+            <p class="text-secondary">@L["If the whole machine is off or has no internet, it can't send anything. You hear about it once it is back."]</p>
             @if (overview.Current.Count > 0 || overview.Settings.Muted.Count > 0)
             {
-                <h3 class="h6">Wrong now</h3>
+                <h3 class="h6">@L["Wrong now"]</h3>
                 <ul class="list-group">
                     @foreach (var check in overview.Current)
                     {
                         <li class="list-group-item d-flex align-items-start gap-2" @key="check.Name">
-                            <span class="me-auto"><strong>@check.Name</strong>: @check.Value</span>
-                            <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@(Busy is not null)" aria-label="@($"{(IsMuted(check.Name) ? "Unmute" : "Mute")} {check.Name}")" @onclick="() => MuteAsync(check.Name)">@(IsMuted(check.Name) ? "Unmute" : "Mute")</button>
+                            <span class="me-auto"><strong>@L[check.Name]</strong>: @L[check.Value]</span>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@(Busy is not null)" aria-label="@($"{(IsMuted(check.Name) ? "Unmute" : "Mute")} {check.Name}")" @onclick="() => MuteAsync(check.Name)">@L[IsMuted(check.Name) ? "Unmute" : "Mute"]</button>
                         </li>
                     }
                     @foreach (string name in overview.Settings.Muted.Where(m => overview.Current.All(c => c.Name != m)))
                     {
                         <li class="list-group-item d-flex align-items-start gap-2" @key="name">
-                            <span class="me-auto"><strong>@name</strong>: <span class="text-secondary">muted, and fine now</span></span>
-                            <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@(Busy is not null)" aria-label="@($"Unmute {name}")" @onclick="() => MuteAsync(name)">Unmute</button>
+                            <span class="me-auto"><strong>@L[name]</strong>: <span class="text-secondary">@L["muted, and fine now"]</span></span>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@(Busy is not null)" aria-label="@L.F($"Unmute {name}")" @onclick="() => MuteAsync(name)">@L["Unmute"]</button>
                         </li>
                     }
                 </ul>
@@ -154,7 +154,7 @@ else
     {
         bool known = Provider.Server is not null;
         var settings = new AlertSettings(true, Provider.Server ?? server, known ? 587 : port, user, known ? "" : from,
-            to.Split([',', ';', ' '], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries), warnings, []);
+            to.Split([',', ';', ' '], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries), warnings, [], L.Code);
         if (await ChangeAsync("Sending a test...", null, ticket => new NetworkRequest(ticket, NetworkAction.AlertSet, Password: password, Alerts: settings)))
             password = "";
         Monitor.Forget();

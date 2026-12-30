@@ -9,12 +9,12 @@
 
 <AppTitle Page="@Name" />
 
-<p class="mb-2"><a href="/">Health</a></p>
+<p class="mb-2"><a href="/">@L["Health"]</a></p>
 
 @if (status is null && loaded)
 {
     <h1 class="h2">@Name</h1>
-    <p>This isn't one of the services that this machine is set up to manage, or it isn't installed.</p>
+    <p>@L["This isn't one of the services that this machine is set up to manage, or it isn't installed."]</p>
 }
 else if (status is not null)
 {
@@ -23,44 +23,44 @@ else if (status is not null)
         <ServiceBadge Service="status" />
         @if (status.Uptime is { } uptime)
         {
-            <span class="text-secondary">Up @HealthReader.FormatDuration(uptime)</span>
+            <span class="text-secondary">@L.F($"Up {HealthReader.FormatDuration(uptime)}")</span>
         }
     </header>
     <p class="text-secondary">@status.Description</p>
 
     @if (message is not null)
     {
-        <p class="alert alert-@(failed ? "danger" : "success")" role="alert">@message</p>
+        <p class="alert alert-@(failed ? "danger" : "success")" role="alert">@L[message]</p>
     }
 
     @if (restarting)
     {
-        <p class="alert alert-info" role="status">Restarting @Name. Some services take a few minutes.</p>
+        <p class="alert alert-info" role="status">@L.F($"Restarting {Name}. Some services take a few minutes.")</p>
     }
     else if (confirming)
     {
         <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2">
-            <span class="me-auto">Restart @Name? Anything using it will be interrupted.</span>
-            <button type="button" class="btn btn-danger btn-sm" @onclick="RestartAsync">Restart</button>
-            <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => confirming = false">Cancel</button>
+            <span class="me-auto">@L.F($"Restart {Name}? Anything using it will be interrupted.")</span>
+            <button type="button" class="btn btn-danger btn-sm" @onclick="RestartAsync">@L["Restart"]</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => confirming = false">@L["Cancel"]</button>
         </div>
     }
     else
     {
         <div class="d-flex gap-2 mb-3">
-            <button type="button" class="btn btn-outline-danger btn-sm" @onclick="AskToConfirm">Restart...</button>
-            <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="LoadAsync">Refresh the log</button>
+            <button type="button" class="btn btn-outline-danger btn-sm" @onclick="AskToConfirm">@L["Restart..."]</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="LoadAsync">@L["Refresh the log"]</button>
         </div>
     }
 
-    <h2 class="h5 mt-4">Last 200 lines of its log, newest first</h2>
+    <h2 class="h5 mt-4">@L["Last 200 lines of its log, newest first"]</h2>
     @if (log is null)
     {
-        <p class="text-secondary">The log couldn't be read.</p>
+        <p class="text-secondary">@L["The log couldn't be read."]</p>
     }
     else if (log.Length == 0)
     {
-        <p class="text-secondary">The log is empty.</p>
+        <p class="text-secondary">@L["The log is empty."]</p>
     }
     else
     {
@@ -69,7 +69,7 @@ else if (status is not null)
 }
 else
 {
-    <p class="text-secondary">Reading @Name...</p>
+    <p class="text-secondary">@L.F($"Reading {Name}...")</p>
 }
 
 @code {

@@ -3,86 +3,86 @@
     <div class="container-fluid">
         <a class="navbar-brand" href=""><img src="icons/@(Look.Icon).svg" width="28" height="28" alt="" class="me-2" data-app-icon />@AppTitle.Name</a>
         <AuthorizeView Roles="@Roles.Admin">
-            <NavLink class="gear" href="settings" title="Settings" aria-label="Settings">
+            <NavLink class="gear" href="settings" title="@L["Settings"]" aria-label="@L["Settings"]">
                 <span class="bi bi-settings-nav-menu" aria-hidden="true"></span>
             </NavLink>
         </AuthorizeView>
     </div>
 </div>
 
-<input type="checkbox" title="Navigation menu" class="navbar-toggler" />
+<input type="checkbox" title="@L["Navigation menu"]" class="navbar-toggler" />
 
 <div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
     <nav class="nav flex-column">
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
-                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Health
+                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> @L["Health"]
             </NavLink>
         </div>
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="history">
-                <span class="bi bi-history-nav-menu" aria-hidden="true"></span> History
+                <span class="bi bi-history-nav-menu" aria-hidden="true"></span> @L["History"]
             </NavLink>
         </div>
         <AuthorizeView Roles="@Roles.Admin">
             <div class="nav-item px-3">
                 <NavLink class="nav-link" href="pis">
-                    <span class="bi bi-pis-nav-menu" aria-hidden="true"></span> All my Pis
+                    <span class="bi bi-pis-nav-menu" aria-hidden="true"></span> @L["All my Pis"]
                 </NavLink>
             </div>
             <div class="nav-item px-3">
                 <NavLink class="nav-link" href="pins">
-                    <span class="bi bi-pins-nav-menu" aria-hidden="true"></span> GPIO pins
+                    <span class="bi bi-pins-nav-menu" aria-hidden="true"></span> @L["GPIO pins"]
                 </NavLink>
             </div>
             <div class="nav-item px-3">
                 <NavLink class="nav-link" href="network">
-                    <span class="bi bi-network-nav-menu" aria-hidden="true"></span> Network
+                    <span class="bi bi-network-nav-menu" aria-hidden="true"></span> @L["Network"]
                 </NavLink>
             </div>
             <div class="nav-item px-3">
                 <NavLink class="nav-link" href="wifi">
-                    <span class="bi bi-wifi-nav-menu" aria-hidden="true"></span> Wi-Fi
+                    <span class="bi bi-wifi-nav-menu" aria-hidden="true"></span> @L["Wi-Fi"]
                 </NavLink>
             </div>
             <div class="nav-item px-3">
                 <NavLink class="nav-link" href="router">
-                    <span class="bi bi-router-nav-menu" aria-hidden="true"></span> Router
+                    <span class="bi bi-router-nav-menu" aria-hidden="true"></span> @L["Router"]
                 </NavLink>
             </div>
             <div class="nav-item px-3">
                 <NavLink class="nav-link" href="radius-users">
-                    <span class="bi bi-people-nav-menu" aria-hidden="true"></span> RADIUS users
-                </NavLink>
-            </div>
-            <div class="nav-item px-3">
-                <NavLink class="nav-link" href="containers">
-                    <span class="bi bi-containers-nav-menu" aria-hidden="true"></span> Containers
-                </NavLink>
-            </div>
-            <div class="nav-item px-3">
-                <NavLink class="nav-link" href="backups">
-                    <span class="bi bi-backup-nav-menu" aria-hidden="true"></span> Backups
-                </NavLink>
-            </div>
-            <div class="nav-item px-3">
-                <NavLink class="nav-link" href="alerts">
-                    <span class="bi bi-alerts-nav-menu" aria-hidden="true"></span> Alerts
-                </NavLink>
-            </div>
-            <div class="nav-item px-3">
-                <NavLink class="nav-link" href="updates">
-                    <span class="bi bi-updates-nav-menu" aria-hidden="true"></span> Updates
+                    <span class="bi bi-people-nav-menu" aria-hidden="true"></span> @L["RADIUS users"]
                 </NavLink>
             </div>
             <div class="nav-item px-3">
                 <NavLink class="nav-link" href="security">
-                    <span class="bi bi-security-nav-menu" aria-hidden="true"></span> Security
+                    <span class="bi bi-security-nav-menu" aria-hidden="true"></span> @L["Security"]
                 </NavLink>
             </div>
             <div class="nav-item px-3">
                 <NavLink class="nav-link" href="remote">
-                    <span class="bi bi-remote-nav-menu" aria-hidden="true"></span> Remote access
+                    <span class="bi bi-remote-nav-menu" aria-hidden="true"></span> @L["Remote access"]
+                </NavLink>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="containers">
+                    <span class="bi bi-containers-nav-menu" aria-hidden="true"></span> @L["Containers"]
+                </NavLink>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="backups">
+                    <span class="bi bi-backup-nav-menu" aria-hidden="true"></span> @L["Backups"]
+                </NavLink>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="alerts">
+                    <span class="bi bi-alerts-nav-menu" aria-hidden="true"></span> @L["Alerts"]
+                </NavLink>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="updates">
+                    <span class="bi bi-updates-nav-menu" aria-hidden="true"></span> @L["Updates"]
                 </NavLink>
             </div>
         </AuthorizeView>

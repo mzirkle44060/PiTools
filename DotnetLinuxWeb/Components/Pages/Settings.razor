@@ -6,7 +6,7 @@
 
 <AppTitle Page="Settings" />
 
-<h1 class="h2 mb-3">Settings</h1>
+<h1 class="h2 mb-3">@L["Settings"]</h1>
 
 <UndoNotice Undo="@Undo" Disabled="@(Busy is not null)" OnKeep="KeepAsync" OnUndone="LoadAsync" />
 <ChangeResult Busy="@Busy" Message="@Message" Failed="@Failed" />
@@ -15,79 +15,79 @@
 
 @if (settings is null)
 {
-    <p class="text-secondary">@(Message is null ? "Reading the settings..." : "")</p>
+    <p class="text-secondary">@L[Message is null ? "Reading the settings..." : ""]</p>
 }
 else
 {
     <section class="card mb-3">
         <div class="card-body">
-            <h2 class="h5">Services</h2>
-            <p class="text-secondary">These show up under Health, where admins can read their logs and restart them.</p>
+            <h2 class="h5">@L["Services"]</h2>
+            <p class="text-secondary">@L["These show up under Health, where admins can read their logs and restart them."]</p>
             <ul class="list-group mb-3">
                 @foreach (string service in settings.Services)
                 {
                     <li class="list-group-item d-flex align-items-center">
                         <span class="me-auto">@service</span>
-                        <button type="button" class="btn btn-outline-danger btn-sm" disabled="@(Busy is not null)" aria-label="@($"Remove {service}")" @onclick="() => RemoveServiceAsync(service)">Remove</button>
+                        <button type="button" class="btn btn-outline-danger btn-sm" disabled="@(Busy is not null)" aria-label="@L.F($"Remove {service}")" @onclick="() => RemoveServiceAsync(service)">@L["Remove"]</button>
                     </li>
                 }
                 @if (settings.Services.Count == 0)
                 {
-                    <li class="list-group-item text-secondary">None yet.</li>
+                    <li class="list-group-item text-secondary">@L["None yet."]</li>
                 }
             </ul>
             <EditForm Model="this" OnSubmit="AddServiceAsync" FormName="service" class="d-flex gap-2">
-                <input class="form-control" list="services" autocomplete="off" required placeholder="Name of a service" aria-label="Name of a service" @bind="newService" />
+                <input class="form-control" list="services" autocomplete="off" required placeholder="@L["Name of a service"]" aria-label="@L["Name of a service"]" @bind="newService" />
                 <datalist id="services">
                     @foreach (string service in settings.OtherServices)
                     {
                         <option value="@service"></option>
                     }
                 </datalist>
-                <button type="submit" class="btn btn-primary" disabled="@(Busy is not null)">Add</button>
+                <button type="submit" class="btn btn-primary" disabled="@(Busy is not null)">@L["Add"]</button>
             </EditForm>
         </div>
     </section>
 
     <section class="card mb-3">
         <div class="card-body">
-            <h2 class="h5">Fan</h2>
+            <h2 class="h5">@L["Fan"]</h2>
             @if (settings.Fan is not { } fan)
             {
-                <p class="text-secondary mb-0">This machine has no fan that it can control. On a Pi 5, the fan has to be plugged in before the Pi starts.</p>
+                <p class="text-secondary mb-0">@L["This machine has no fan that it can control. On a Pi 5, the fan has to be plugged in before the Pi starts."]</p>
             }
             else
             {
                 <p>
-                    @Celsius(fan.Celsius), @(fan.Rpm > 0 ? $"turning at {fan.Rpm} rpm" : fan.Level > 0 ? "not turning, although it should be" : "off").
+                    @Celsius(fan.Celsius), @L[fan.Rpm > 0 ? $"turning at {fan.Rpm} rpm" : fan.Level > 0 ? "not turning, although it should be" : "off"].
                     @if (fan.StepsAfterRestart is not null)
                     {
-                        <strong>New speeds apply after a restart.</strong>
+                        <strong>@L["New speeds apply after a restart."]</strong>
                     }
                 </p>
-                <div class="d-flex flex-wrap gap-2 mb-3" role="group" aria-label="Ready-made settings">
+                <div class="d-flex flex-wrap gap-2 mb-3" role="group" aria-label="@L["Ready-made settings"]">
                     @foreach (var (name, steps) in Presets)
                     {
-                        <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => Fill(steps)">@name</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => Fill(steps)">@L[name]</button>
                     }
                 </div>
                 <EditForm Model="this" OnSubmit="SetFanAsync" FormName="fan">
                     <table class="table align-middle w-auto">
-                        <thead><tr><th>From</th><th>Speed</th></tr></thead>
+                        <thead><tr><th>@L["From"]</th><th>@L["Speed"]</th></tr></thead>
                         <tbody>
                             @for (int i = 0; i < rows.Length; i++)
                             {
                                 var row = rows[i];
                                 int number = i + 1;
                                 <tr>
-                                    <td><div class="input-group input-group-sm"><input type="number" class="form-control" min="30" max="80" step="0.5" required aria-label="@($"Temperature of step {number}")" @bind="row.Celsius" /><span class="input-group-text">°C</span></div></td>
-                                    <td><div class="input-group input-group-sm"><input type="number" class="form-control" min="20" max="100" required aria-label="@($"Speed of step {number}")" @bind="row.Percent" /><span class="input-group-text">%</span></div></td>
+                                    <td><div class="input-group input-group-sm"><input type="number" class="form-control" min="30" max="80" step="0.5" required aria-label="@L.F($"Temperature of step {number}")" @bind="row.Celsius" /><span class="input-group-text">°C</span></div></td>
+                                    <td><div class="input-group input-group-sm"><input type="number" class="form-control" min="20" max="100" required aria-label="@L.F($"Speed of step {number}")" @bind="row.Percent" /><span class="input-group-text">%</span></div></td>
                                 </tr>
                             }
                         </tbody>
                     </table>
-                    <button type="submit" class="btn btn-primary" disabled="@(Busy is not null)">Save</button>
-                    <button type="button" class="btn btn-outline-secondary" disabled="@(Busy is not null)" @onclick="TestFanAsync">Test the fan</button>
+                    <button type="submit" class="btn btn-primary" disabled="@(Busy is not null)">@L["Save"]</button>
+                    <button type="button" class="btn btn-outline-secondary" disabled="@(Busy is not null)" @onclick="TestFanAsync">@L["Test the fan"]</button>
                 </EditForm>
             }
         </div>
@@ -97,9 +97,9 @@ else
     {
         <section class="card mb-3">
             <div class="card-body">
-                <h2 class="h5">Wi-Fi power saving</h2>
-                <p>It is <strong>@(saving ? "on" : "off")</strong>. It can make a machine slow to answer over Wi-Fi, or drop out, so off is best for one that is always plugged in.</p>
-                <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@(Busy is not null)" @onclick="() => SetPowerSavingAsync(!saving)">Turn @(saving ? "off" : "on")</button>
+                <h2 class="h5">@L["Wi-Fi power saving"]</h2>
+                <p><strong>@L[saving ? "It is on." : "It is off."]</strong> @L["It can make a machine slow to answer over Wi-Fi, or drop out, so off is best for one that is always plugged in."]</p>
+                <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@(Busy is not null)" @onclick="() => SetPowerSavingAsync(!saving)">@L[saving ? "Turn off" : "Turn on"]</button>
             </div>
         </section>
     }

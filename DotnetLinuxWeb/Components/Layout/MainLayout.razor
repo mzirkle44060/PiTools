@@ -8,11 +8,10 @@
     <main>
         <div class="top-row px-4">
             <AuthorizeView>
-                <form action="/logout" method="post" class="d-flex align-items-center gap-3">
-                    <AntiforgeryToken />
-                    <span>@context.User.Identity?.Name</span>
-                    <button type="submit" class="btn btn-sm btn-outline-secondary">Log out</button>
-                </form>
+                <div class="d-flex align-items-center gap-3">
+                    <LanguageMenu />
+                    <UserMenu User="context.User" />
+                </div>
             </AuthorizeView>
         </div>
 
@@ -26,7 +25,6 @@
 </div>
 
 <div id="blazor-error-ui" data-nosnippet>
-    An unhandled error has occurred.
-    <a href="." class="reload">Reload</a>
+    @L.Html($"""An unhandled error has occurred. <a href="." class="reload">Reload</a>""")
     <span class="dismiss">🗙</span>
 </div>

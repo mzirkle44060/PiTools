@@ -1,0 +1,70 @@
+@* Who is logged in, and what helps to notice a login that wasn't theirs. *@
+@using System.Globalization
+@using System.Security.Claims
+
+<details class="menu">
+    <summary class="who">
+        <span class="face" aria-hidden="true">@Initials</span>
+        <span>@Name</span>
+        <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M1.500 3.500 5 7l3.500-3.500" /></svg>
+    </summary>
+    <div class="panel">
+        <div class="top">
+            <span class="face large" aria-hidden="true">@Initials</span>
+            <div>
+                <strong class="d-block">@Name</strong>
+                <span class="badge text-bg-@(IsAdmin ? "success" : "secondary")">@L[IsAdmin ? "Admin" : "Can look, not change"]</span>
+            </div>
+        </div>
+        <dl>
+            <dt>@L["Last login"]</dt>
+            <dd>
+                @if (Time(Roles.LastTimeClaim) is { } last)
+                {
+                    <span>@L.Date(last, "MMM d, HH:mm")</span>
+                    <span class="d-block text-secondary">@L.F($"from {Claim(Roles.LastAddressClaim)}")</span>
+                }
+                else
+                {
+                    @L["This is your first"]
+                }
+            </dd>
+            @if (int.TryParse(Claim(Roles.WrongPasswordsClaim), NumberStyles.None, CultureInfo.InvariantCulture, out int wrong) && wrong > 0)
+            {
+                <dt class="wrong">@L["Wrong passwords since then"]</dt>
+                <dd class="wrong">@wrong</dd>
+            }
+            @if (Time(Roles.StartClaim) is { } start)
+            {
+                <dt>@L["This login"]</dt>
+                <dd>
+                    <span>@L.Date(start, "MMM d, HH:mm")</span>
+                    <span class="d-block text-secondary">@L.F($"from {Claim(Roles.AddressClaim)}")</span>
+                </dd>
+                <dt>@L["It ends"]</dt>
+                <dd>@L.Date(start + Roles.Lifetime, "MMM d, HH:mm")</dd>
+            }
+        </dl>
+        <form action="/logout" method="post">
+            <AntiforgeryToken />
+            <button type="submit" class="btn btn-sm btn-outline-secondary w-100">@L["Log out"]</button>
+        </form>
+    </div>
+</details>
+
+@code {
+    [Parameter, EditorRequired]
+    public ClaimsPrincipal User { get; set; } = default!;
+
+    private string Name => User.Identity?.Name ?? "";
+
+    private bool IsAdmin => User.IsInRole(Roles.Admin);
+
+    // "mike.z" becomes "MZ", and "pi" becomes "P".
+    private string Initials => string.Concat(Name.Split('.', '-', '_', ' ').Where(p => p.Length > 0).Take(2).Select(p => char.ToUpperInvariant(p[0])));
+
+    private string? Claim(string type) => User.FindFirst(type)?.Value;
+
+    private DateTimeOffset? Time(string type) =>
+        long.TryParse(Claim(type), NumberStyles.None, CultureInfo.InvariantCulture, out long seconds) ? DateTimeOffset.FromUnixTimeSeconds(seconds) : null;
+}

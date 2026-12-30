@@ -1,12 +1,13 @@
 @page "/login"
 @layout LoginLayout
 @attribute [AllowAnonymous]
-@using System.ComponentModel.DataAnnotations
 @using System.Security.Claims
 @using Microsoft.AspNetCore.Authentication
 @using Microsoft.AspNetCore.Authentication.Cookies
 @inject IAccountChecker Accounts
 @inject LoginGuard Guard
+@inject SignInLog SignIns
+@inject TimeProvider Clock
 @inject NavigationManager Navigation
 @inject ILogger<Login> Logger
 
@@ -14,34 +15,31 @@
 
 <p class="text-secondary mb-1">@AppTitle.Name</p>
 <h1 class="h3 mb-1">@Environment.MachineName</h1>
-<p class="text-secondary mb-4">Log in with your account on this machine.</p>
+<p class="text-secondary mb-4">@L["Log in with your account on this machine."]</p>
 
 @if (Accounts is DevelopmentAccountChecker)
 {
-    <p class="alert alert-warning">Development on Windows: use <strong>dev</strong> with the password <strong>dev</strong>.</p>
+    <p class="alert alert-warning">@L.Html($"""Development on Windows: use <strong>dev</strong> with the password <strong>dev</strong>.""")</p>
 }
 @if (HttpContext.User.Identity is { IsAuthenticated: true, Name: string current } && problem is null)
 {
-    <p class="alert alert-info">You're logged in as <strong>@current</strong>, which can't open that page. Log in as an admin, or <a href="/">go back to the start</a>.</p>
+    <p class="alert alert-info">@L.Html($"""You're logged in as <strong>{current}</strong>, which can't open that page. Log in as an admin, or <a href="/">go back to the start</a>.""")</p>
 }
 @if (problem is not null)
 {
-    <p class="alert alert-danger" role="alert">@problem</p>
+    <p class="alert alert-danger" role="alert">@L[problem]</p>
 }
 
-<EditForm Model="Input" FormName="login" OnValidSubmit="LogInAsync">
-    <DataAnnotationsValidator />
+<EditForm Model="Input" FormName="login" OnSubmit="LogInAsync">
     <div class="mb-3">
-        <label for="user" class="form-label">Name</label>
-        <InputText id="user" @bind-Value="Input.User" class="form-control" autocomplete="username" autocapitalize="none" spellcheck="false" autofocus />
-        <ValidationMessage For="() => Input.User" class="text-danger" />
+        <label for="user" class="form-label">@L["Name"]</label>
+        <InputText id="user" @bind-Value="Input.User" class="form-control" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="32" autofocus />
     </div>
     <div class="mb-4">
-        <label for="password" class="form-label">Password</label>
-        <InputText id="password" type="password" @bind-Value="Input.Password" class="form-control" autocomplete="current-password" />
-        <ValidationMessage For="() => Input.Password" class="text-danger" />
+        <label for="password" class="form-label">@L["Password"]</label>
+        <InputText id="password" type="password" @bind-Value="Input.Password" class="form-control" autocomplete="current-password" required maxlength="512" />
     </div>
-    <button type="submit" class="btn btn-primary w-100">Log in</button>
+    <button type="submit" class="btn btn-primary w-100">@L["Log in"]</button>
 </EditForm>
 
 @code {
@@ -62,6 +60,9 @@
     private async Task LogInAsync()
     {
         string password = Input.Password;
+        // The browser asks for both. This is for anything else that sends the form.
+        if (Input.User.Length is 0 or > 32 || password.Length is 0 or > 512)
+            return;
         // Never send a password back to the browser, even one that was wrong.
         Input.Password = "";
 
@@ -91,6 +92,7 @@
         {
             // Without the name, because people sometimes type their password there by mistake.
             Logger.LogWarning("Login failed. Address: {Address}", address);
+            SignIns.Failed(Input.User);
             problem = "That name and password don't match an account that can log in here.";
             return;
         }
@@ -98,7 +100,11 @@
         Guard.Succeeded(remote, Input.User);
         Logger.LogInformation("{User} logged in. Address: {Address}", Input.User, address);
 
-        List<Claim> claims = [new(ClaimTypes.Name, Input.User)];
+        List<Claim> claims = [new(ClaimTypes.Name, Input.User),
+            new(Roles.StartClaim, Seconds(Clock.GetUtcNow())), new(Roles.AddressClaim, address)];
+        if (SignIns.Succeeded(Input.User, address) is { } before)
+            claims.AddRange([new(Roles.LastTimeClaim, Seconds(before.Time)), new(Roles.LastAddressClaim, before.Address),
+                new(Roles.WrongPasswordsClaim, before.WrongPasswords.ToString(System.Globalization.CultureInfo.InvariantCulture))]);
         if (result.AdminTicket is not null)
         {
             claims.Add(new(ClaimTypes.Role, Roles.Admin));
@@ -107,19 +113,15 @@
         await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme,
             new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme)));
 
-        Navigation.NavigateTo(IsLocal(ReturnUrl) ? ReturnUrl! : "/");
+        Navigation.NavigateTo(WebTexts.IsLocal(ReturnUrl) ? ReturnUrl! : "/");
     }
 
-    // Otherwise a crafted link could send people to another site after logging in here.
-    private static bool IsLocal(string? url) =>
-        url is ['/', ..] && url is not ['/', '/' or '\\', ..] && !url.Any(char.IsControl);
+    private static string Seconds(DateTimeOffset time) => time.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     private sealed class LoginInput
     {
-        [Required(ErrorMessage = "Enter your name."), StringLength(32)]
         public string User { get; set; } = "";
 
-        [Required(ErrorMessage = "Enter your password."), StringLength(512)]
         public string Password { get; set; } = "";
     }
 }

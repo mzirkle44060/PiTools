@@ -5,23 +5,23 @@
 
 <AppTitle Page="Containers" />
 
-<h1 class="h2 mb-3">Containers</h1>
+<h1 class="h2 mb-3">@L["Containers"]</h1>
 
 <ChangeResult Busy="@Busy" Message="@Message" Failed="@Failed" />
 
 @if (overview is null)
 {
-    <p class="text-secondary">@(Message is null ? "Reading the containers..." : "")</p>
+    <p class="text-secondary">@L[Message is null ? "Reading the containers..." : ""]</p>
 }
 else
 {
     @if (overview.Working is not null)
     {
-        <p class="alert alert-info mb-2" role="status">@overview.Working... You can leave this page.</p>
+        <p class="alert alert-info mb-2" role="status">@L.F($"{overview.Working}... You can leave this page.")</p>
     }
     else if (overview.Failed is not null)
     {
-        <p class="alert alert-danger mb-2">@overview.Failed What it said is below.</p>
+        <p class="alert alert-danger mb-2">@L.F($"{overview.Failed} What it said is below.")</p>
     }
     @if (!string.IsNullOrWhiteSpace(overview.Output))
     {
@@ -29,17 +29,17 @@ else
     }
     @if (overview.Problem is not null)
     {
-        <p class="alert alert-danger">@overview.Problem</p>
+        <p class="alert alert-danger">@L[overview.Problem]</p>
     }
 
     @if (!overview.Installed)
     {
         <section class="card mb-3">
             <div class="card-body">
-                <h2 class="h5">Run ready-made apps</h2>
-                <p>Containers are apps that bring everything they need with them, such as Home Assistant, Pi-hole or a media server. They are easy to add, update and take away again. This uses Docker.</p>
-                <button type="button" class="btn btn-primary" disabled="@(Busy is not null || overview.Working is not null)" @onclick="InstallAsync">Install Docker</button>
-                <p class="form-text mb-0 mt-2">It comes from its makers' own package source, takes about 500 MB, and is kept up to date by the Updates page. The logs of containers are limited, so that they don't fill the drive.</p>
+                <h2 class="h5">@L["Run ready-made apps"]</h2>
+                <p>@L["Containers are apps that bring everything they need with them, such as Home Assistant, Pi-hole or a media server. They are easy to add, update and take away again. This uses Docker."]</p>
+                <button type="button" class="btn btn-primary" disabled="@(Busy is not null || overview.Working is not null)" @onclick="InstallAsync">@L["Install Docker"]</button>
+                <p class="form-text mb-0 mt-2">@L["It comes from its makers' own package source, takes about 500 MB, and is kept up to date by the Updates page. The logs of containers are limited, so that they don't fill the drive."]</p>
             </div>
         </section>
     }
@@ -51,28 +51,28 @@ else
             <section class="card mb-3" @key="@($"app {group.Key}")" data-app="@group.Key">
                 <div class="card-body">
                     <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-                        <h2 class="h5 mb-0 me-auto">@(group.Key ?? "Started by themselves")</h2>
+                        <h2 class="h5 mb-0 me-auto">@L[group.Key ?? "Started by themselves"]</h2>
                         @if (app is not null)
                         {
-                            <button type="button" class="btn btn-outline-primary btn-sm" disabled="@Blocked" @onclick="() => UpdateAsync(app)">Update</button>
+                            <button type="button" class="btn btn-outline-primary btn-sm" disabled="@Blocked" @onclick="() => UpdateAsync(app)">@L["Update"]</button>
                             @if (app.Own)
                             {
-                                <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@Blocked" @onclick="() => EditAsync(app)">Change...</button>
-                                <button type="button" class="btn btn-outline-danger btn-sm" disabled="@Blocked" @onclick="() => removing = app.Name">Remove...</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@Blocked" @onclick="() => EditAsync(app)">@L["Change..."]</button>
+                                <button type="button" class="btn btn-outline-danger btn-sm" disabled="@Blocked" @onclick="() => removing = app.Name">@L["Remove..."]</button>
                             }
                         }
                     </div>
                     @if (removing is not null && removing == app?.Name)
                     {
                         <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2">
-                            <span class="me-auto">It stops, and disappears from here. What it stored stays on this machine.</span>
-                            <button type="button" class="btn btn-danger btn-sm" disabled="@Blocked" @onclick="() => RemoveAsync(app)">Remove</button>
-                            <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => removing = null">Cancel</button>
+                            <span class="me-auto">@L["It stops, and disappears from here. What it stored stays on this machine."]</span>
+                            <button type="button" class="btn btn-danger btn-sm" disabled="@Blocked" @onclick="() => RemoveAsync(app)">@L["Remove"]</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => removing = null">@L["Cancel"]</button>
                         </div>
                     }
                     @if (group.Value.Count == 0)
                     {
-                        <p class="text-secondary mb-0">Nothing of it runs.</p>
+                        <p class="text-secondary mb-0">@L["Nothing of it runs."]</p>
                     }
                     <ul class="list-group">
                         @foreach (var container in group.Value)
@@ -81,11 +81,11 @@ else
                                 <div class="d-flex flex-wrap align-items-start gap-2">
                                     <div class="me-auto text-break">
                                         <strong>@container.Name</strong>
-                                        <span class="badge text-bg-@(container.Level != HealthLevel.Ok ? "danger" : container.State == "running" ? "success" : "secondary")">@container.Status</span>
-                                        <div class="small text-secondary">@container.Image@(container.Cpu is double cpu ? FormattableString.Invariant($", {cpu:0.#}% processor") : "")@(container.Memory is null ? "" : $", {container.Memory}")</div>
+                                        <span class="badge text-bg-@(container.Level != HealthLevel.Ok ? "danger" : container.State == "running" ? "success" : "secondary")">@L[container.Status]</span>
+                                        <div class="small text-secondary">@container.Image@L[container.Cpu is double cpu ? FormattableString.Invariant($", {cpu:0.#}% processor") : ""]@(container.Memory is null ? "" : $", {container.Memory}")</div>
                                         @if (container.Ports.Count > 0)
                                         {
-                                            <div class="small">Port @foreach (var (port, i) in container.Ports.Select((p, i) => (p, i)))
+                                            <div class="small">@L["Port"] @foreach (var (port, i) in container.Ports.Select((p, i) => (p, i)))
                                             {
                                                 @(i > 0 ? ", " : "")
                                                 @if (int.TryParse(port, out _) && host is not null)
@@ -94,32 +94,32 @@ else
                                                 }
                                                 else
                                                 {
-                                                    @port
+                                                    @L[port]
                                                 }
                                             }</div>
                                         }
                                     </div>
-                                    <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@(Busy is not null)" aria-label="@($"Log of {container.Name}")" @onclick="() => LogAsync(container)">@(logOf == container.Id ? "Hide log" : "Log")</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@(Busy is not null)" aria-label="@L.F($"Log of {container.Name}")" @onclick="() => LogAsync(container)">@L[logOf == container.Id ? "Hide log" : "Log"]</button>
                                     @if (container.State is "running" or "restarting" or "paused")
                                     {
-                                        <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@Blocked" aria-label="@($"Restart {container.Name}")" @onclick='() => ControlAsync(container, "restart")'>Restart</button>
-                                        <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@Blocked" aria-label="@($"Stop {container.Name}")" @onclick='() => ControlAsync(container, "stop")'>Stop</button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@Blocked" aria-label="@L.F($"Restart {container.Name}")" @onclick='() => ControlAsync(container, "restart")'>@L["Restart"]</button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@Blocked" aria-label="@L.F($"Stop {container.Name}")" @onclick='() => ControlAsync(container, "stop")'>@L["Stop"]</button>
                                     }
                                     else
                                     {
-                                        <button type="button" class="btn btn-outline-primary btn-sm" disabled="@Blocked" aria-label="@($"Start {container.Name}")" @onclick='() => ControlAsync(container, "start")'>Start</button>
+                                        <button type="button" class="btn btn-outline-primary btn-sm" disabled="@Blocked" aria-label="@L.F($"Start {container.Name}")" @onclick='() => ControlAsync(container, "start")'>@L["Start"]</button>
                                         @if (container.App is null)
                                         {
-                                            <button type="button" class="btn btn-outline-danger btn-sm" disabled="@Blocked" aria-label="@($"Remove {container.Name}")" @onclick="() => removing = container.Id">Remove...</button>
+                                            <button type="button" class="btn btn-outline-danger btn-sm" disabled="@Blocked" aria-label="@L.F($"Remove {container.Name}")" @onclick="() => removing = container.Id">@L["Remove..."]</button>
                                         }
                                     }
                                 </div>
                                 @if (removing == container.Id)
                                 {
                                     <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2 mt-2 mb-0">
-                                        <span class="me-auto">What it stored outside of volumes is lost, and only the command that made it can bring it back.</span>
-                                        <button type="button" class="btn btn-danger btn-sm" disabled="@Blocked" @onclick="() => RemoveAsync(container)">Remove</button>
-                                        <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => removing = null">Cancel</button>
+                                        <span class="me-auto">@L["What it stored outside of volumes is lost, and only the command that made it can bring it back."]</span>
+                                        <button type="button" class="btn btn-danger btn-sm" disabled="@Blocked" @onclick="() => RemoveAsync(container)">@L["Remove"]</button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => removing = null">@L["Cancel"]</button>
                                     </div>
                                 }
                                 @if (logOf == container.Id)
@@ -135,41 +135,40 @@ else
 
         @if (editing is null)
         {
-            <button type="button" class="btn btn-primary mb-3" disabled="@Blocked" @onclick="StartAdding">Add an app...</button>
+            <button type="button" class="btn btn-primary mb-3" disabled="@Blocked" @onclick="StartAdding">@L["Add an app..."]</button>
         }
         else
         {
             <section class="card mb-3" id="edit">
                 <div class="card-body">
-                    <h2 class="h5">@(editing == "" ? "Add an app" : $"Change {editing}")</h2>
+                    <h2 class="h5">@L[editing == "" ? "Add an app" : $"Change {editing}"]</h2>
                     @if (editing == "")
                     {
-                        <p>Most projects show such a file in their instructions, usually called <code>compose.yaml</code> or <code>docker-compose.yml</code>. Paste it here, and change what it says you should, such as passwords.</p>
+                        <p>@L.Html($"""Most projects show such a file in their instructions, usually called <code>compose.yaml</code> or <code>docker-compose.yml</code>. Paste it here, and change what it says you should, such as passwords.""")</p>
                     }
                     <EditForm Model="this" OnSubmit="SaveAsync" FormName="app">
                         @if (editing == "")
                         {
                             <div class="mb-3">
-                                <label class="form-label" for="name">Name</label>
-                                <input id="name" class="form-control" required maxlength="40" pattern="[a-z0-9][a-z0-9_\-]*" autocomplete="off" autocapitalize="none" placeholder="uptime-kuma" @bind="name" />
-                                <div class="form-text">Small letters, digits and dashes.</div>
+                                <label class="form-label" for="name">@L["Name"]</label>
+                                <input id="name" class="form-control" required maxlength="40" pattern="[a-z0-9][a-z0-9_\-]*" autocomplete="off" autocapitalize="none" placeholder="@L["uptime-kuma"]" @bind="name" />
+                                <div class="form-text">@L["Small letters, digits and dashes."]</div>
                             </div>
                         }
                         <div class="mb-3">
-                            <label class="form-label" for="file">File for Docker Compose</label>
+                            <label class="form-label" for="file">@L["File for Docker Compose"]</label>
                             <textarea id="file" class="form-control font-monospace small" rows="14" required maxlength="@ContainerManager.MaxFile" autocapitalize="none" spellcheck="false" placeholder="@Example" @bind="file"></textarea>
-                            <div class="form-text">Only use images that you trust: an app can ask for full access to this machine. It has to support ARM, which most popular ones do.</div>
+                            <div class="form-text">@L["Only use images that you trust: an app can ask for full access to this machine. It has to support ARM, which most popular ones do."]</div>
                         </div>
-                        <button type="submit" class="btn btn-primary" disabled="@Blocked">@(editing == "" ? "Add and start" : "Save and restart")</button>
-                        <button type="button" class="btn btn-outline-secondary" @onclick="() => editing = null">Cancel</button>
+                        <button type="submit" class="btn btn-primary" disabled="@Blocked">@L[editing == "" ? "Add and start" : "Save and restart"]</button>
+                        <button type="button" class="btn btn-outline-secondary" @onclick="() => editing = null">@L["Cancel"]</button>
                     </EditForm>
                 </div>
             </section>
         }
 
         <p class="small text-secondary">
-            Apps from here are in <code>@ContainerManager.AppsFolder</code>. To back up what apps store, add that folder and <code>/var/lib/docker/volumes</code> on the <a href="backups">Backups</a> page.
-            Ports of containers can be reached even if the firewall on the <a href="security">Security</a> page is on. To open one only for this machine itself, write <code>127.0.0.1:</code> in front of it in the file.
+            @L.Html($"""Apps from here are in <code>{ContainerManager.AppsFolder}</code>. To back up what apps store, add that folder and <code>/var/lib/docker/volumes</code> on the <a href="backups">Backups</a> page. Ports of containers can be reached even if the firewall on the <a href="security">Security</a> page is on. To open one only for this machine itself, write <code>127.0.0.1:</code> in front of it in the file.""")
         </p>
     }
 }

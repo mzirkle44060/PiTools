@@ -5,41 +5,41 @@
 
 <AppTitle Page="Security" />
 
-<h1 class="h2 mb-3">Security</h1>
+<h1 class="h2 mb-3">@L["Security"]</h1>
 
 <ChangeResult Busy="@Busy" Message="@Message" Failed="@Failed" />
 <UndoNotice Undo="Undo" Disabled="@(Busy is not null)" OnKeep="KeepAsync" OnUndone="LoadAsync" />
 
 @if (overview is null)
 {
-    <p class="text-secondary">@(Message is null ? "Reading the security settings..." : "")</p>
+    <p class="text-secondary">@L[Message is null ? "Reading the security settings..." : ""]</p>
 }
 else
 {
     <section class="card mb-3" id="firewall">
         <div class="card-body">
-            <h2 class="h5">Firewall <span class="badge text-bg-@(overview.Firewall.On ? "success" : "secondary")">@(overview.Firewall.On ? "On" : "Off")</span></h2>
+            <h2 class="h5">@L["Firewall"] <span class="badge text-bg-@(overview.Firewall.On ? "success" : "secondary")">@L[overview.Firewall.On ? "On" : "Off"]</span></h2>
             @if (overview.Firewall.Other is { } other)
             {
-                <p class="alert alert-secondary mb-0">@other is in use as a firewall on this machine already. Two of them get in each other's way, so this one can't be turned on.</p>
+                <p class="alert alert-secondary mb-0">@L.F($"{other} is in use as a firewall on this machine already. Two of them get in each other's way, so this one can't be turned on.")</p>
             }
             else
             {
-                <p>These programs wait for connections from other machines. With the firewall on, only those that you let through can be reached. What this machine does itself keeps working.</p>
+                <p>@L["These programs wait for connections from other machines. With the firewall on, only those that you let through can be reached. What this machine does itself keeps working."]</p>
                 <div class="table-responsive">
                     <table class="table align-middle">
-                        <thead><tr><th>Port</th><th>Program</th><th>Let through</th></tr></thead>
+                        <thead><tr><th>@L["Port"]</th><th>@L["Program"]</th><th>@L["Let through"]</th></tr></thead>
                         <tbody>
                             @foreach (var row in rows)
                             {
                                 <tr @key="(row.Port, row.Tcp)">
-                                    <td class="text-nowrap">@row.Port <span class="small text-secondary">@(row.Tcp ? "TCP" : "UDP")</span></td>
-                                    <td>@row.Program@if (row.Hint is not null) {<div class="small text-secondary hint">@row.Hint</div>}</td>
+                                    <td class="text-nowrap">@row.Port <span class="small text-secondary">@L[row.Tcp ? "TCP" : "UDP"]</span></td>
+                                    <td>@L[row.Program]@if (row.Hint is not null) {<div class="small text-secondary hint">@L[row.Hint]</div>}</td>
                                     <td>
-                                        <select class="form-select form-select-sm who" aria-label="@($"Who can reach port {row.Port} {(row.Tcp ? "TCP" : "UDP")}")" @bind="row.Who">
-                                            <option value="nobody">Nobody</option>
-                                            <option value="local">Local network</option>
-                                            <option value="anywhere">Anywhere</option>
+                                        <select class="form-select form-select-sm who" aria-label="@L.F($"Who can reach port {row.Port} {(row.Tcp ? "TCP" : "UDP")}")" @bind="row.Who">
+                                            <option value="nobody">@L["Nobody"]</option>
+                                            <option value="local">@L["Local network"]</option>
+                                            <option value="anywhere">@L["Anywhere"]</option>
                                         </select>
                                     </td>
                                 </tr>
@@ -48,18 +48,17 @@ else
                     </table>
                 </div>
                 <form class="d-flex flex-wrap align-items-end gap-2 mb-3" @onsubmit="AddPort" @formname="port">
-                    <div><label class="form-label small mb-1" for="new-port">Another port</label><input id="new-port" type="number" min="1" max="65535" required class="form-control form-control-sm port" @bind="newPort" /></div>
-                    <select class="form-select form-select-sm w-auto" aria-label="Kind of port" @bind="newKind"><option value="tcp">TCP</option><option value="udp">UDP</option></select>
-                    <button type="submit" class="btn btn-outline-secondary btn-sm">Add</button>
+                    <div><label class="form-label small mb-1" for="new-port">@L["Another port"]</label><input id="new-port" type="number" min="1" max="65535" required class="form-control form-control-sm port" @bind="newPort" /></div>
+                    <select class="form-select form-select-sm w-auto" aria-label="@L["Kind of port"]" @bind="newKind"><option value="tcp">@L["TCP"]</option><option value="udp">@L["UDP"]</option></select>
+                    <button type="submit" class="btn btn-outline-secondary btn-sm">@L["Add"]</button>
                 </form>
-                <button type="button" class="btn btn-primary" disabled="@(Busy is not null || Undo is not null)" @onclick="SetFirewallAsync">@(overview.Firewall.On ? "Save" : "Turn on")</button>
+                <button type="button" class="btn btn-primary" disabled="@(Busy is not null || Undo is not null)" @onclick="SetFirewallAsync">@L[overview.Firewall.On ? "Save" : "Turn on"]</button>
                 @if (overview.Firewall.On)
                 {
-                    <button type="button" class="btn btn-outline-secondary ms-1" disabled="@(Busy is not null || Undo is not null)" @onclick="TurnFirewallOffAsync">Turn off</button>
+                    <button type="button" class="btn btn-outline-secondary ms-1" disabled="@(Busy is not null || Undo is not null)" @onclick="TurnFirewallOffAsync">@L["Turn off"]</button>
                 }
                 <p class="form-text mb-0 mt-2">
-                    It goes back after 2 minutes unless you keep it, so a mistake can't lock you out. "Local network" includes private networks such as Tailscale.
-                    Containers that Docker opens to the outside aren't covered by it.
+                    @L["It goes back after 2 minutes unless you keep it, so a mistake can't lock you out. \"Local network\" includes private networks such as Tailscale. Containers that Docker opens to the outside aren't covered by it."]
                 </p>
             }
         </div>
@@ -69,29 +68,29 @@ else
     {
         <section class="card mb-3" id="ssh">
             <div class="card-body">
-                <h2 class="h5">SSH</h2>
-                <h3 class="h6">Keys that can log in</h3>
+                <h2 class="h5">@L["SSH"]</h2>
+                <h3 class="h6">@L["Keys that can log in"]</h3>
                 @if (ssh.Keys.Count == 0)
                 {
-                    <p>There are none, so everybody logs in with a password.</p>
+                    <p>@L["There are none, so everybody logs in with a password."]</p>
                 }
                 else
                 {
-                    <p class="mb-2">Remove those that you don't know or don't use any more.</p>
+                    <p class="mb-2">@L["Remove those that you don't know or don't use any more."]</p>
                     <ul class="list-group mb-3">
                         @foreach (var key in ssh.Keys)
                         {
                             <li class="list-group-item d-flex flex-wrap align-items-center gap-2" @key="(key.User, key.Fingerprint)">
-                                <div class="me-auto text-break"><strong>@key.Name</strong> for @key.User <div class="small text-secondary">@key.Type, @key.Fingerprint</div></div>
+                                <div class="me-auto text-break">@L.Html($"""<strong>{key.Name}</strong> for {key.User}""") <div class="small text-secondary">@key.Type, @key.Fingerprint</div></div>
                                 @if (removing == key)
                                 {
-                                    <span class="small">That device can't log in with it any more.</span>
-                                    <button type="button" class="btn btn-danger btn-sm" disabled="@(Busy is not null)" @onclick="() => RemoveKeyAsync(key)">Remove</button>
-                                    <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => removing = null">Cancel</button>
+                                    <span class="small">@L["That device can't log in with it any more."]</span>
+                                    <button type="button" class="btn btn-danger btn-sm" disabled="@(Busy is not null)" @onclick="() => RemoveKeyAsync(key)">@L["Remove"]</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => removing = null">@L["Cancel"]</button>
                                 }
                                 else
                                 {
-                                    <button type="button" class="btn btn-outline-danger btn-sm" disabled="@(Busy is not null)" aria-label="@($"Remove {key.Name} of {key.User}")" @onclick="() => removing = key">Remove...</button>
+                                    <button type="button" class="btn btn-outline-danger btn-sm" disabled="@(Busy is not null)" aria-label="@L.F($"Remove {key.Name} of {key.User}")" @onclick="() => removing = key">@L["Remove..."]</button>
                                 }
                             </li>
                         }
@@ -99,27 +98,27 @@ else
                 }
                 @if (!adding)
                 {
-                    <button type="button" class="btn btn-outline-primary btn-sm mb-4" disabled="@(Busy is not null)" @onclick="() => adding = true">Add a key...</button>
+                    <button type="button" class="btn btn-outline-primary btn-sm mb-4" disabled="@(Busy is not null)" @onclick="() => adding = true">@L["Add a key..."]</button>
                 }
                 else
                 {
                     <EditForm Model="this" OnSubmit="AddKeyAsync" FormName="key" class="border rounded p-3 mb-4">
                         <div class="mb-3">
-                            <label class="form-label" for="key">Public key of the device</label>
-                            <textarea id="key" class="form-control font-monospace small" rows="4" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="ssh-ed25519 AAAA..." @bind="newKey"></textarea>
+                            <label class="form-label" for="key">@L["Public key of the device"]</label>
+                            <textarea id="key" class="form-control font-monospace small" rows="4" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@L["ssh-ed25519 AAAA..."]" @bind="newKey"></textarea>
                             <details class="form-text">
-                                <summary>Where do I find it?</summary>
+                                <summary>@L["Where do I find it?"]</summary>
                                 <ul class="mb-0 mt-1">
-                                    <li><strong>Windows:</strong> run this in PowerShell, then paste here: <code>type $env:USERPROFILE\.ssh\id_ed25519.pub | clip</code>. If there is no such file, make a key first: <code>ssh-keygen -t ed25519</code></li>
-                                    <li><strong>PuTTY:</strong> load your key in PuTTYgen, and copy the text in the box at the top.</li>
-                                    <li><strong>Phone:</strong> make a key in your SSH app, usually under Keys or Keychain, and copy or export its public key.</li>
-                                    <li><strong>Mac or Linux:</strong> <code>cat ~/.ssh/id_ed25519.pub</code></li>
+                                    <li>@L.Html($"""<strong>Windows:</strong> run this in PowerShell, then paste here: <code>type $env:USERPROFILE\.ssh\id_ed25519.pub | clip</code>. If there is no such file, make a key first: <code>ssh-keygen -t ed25519</code>""")</li>
+                                    <li>@L.Html($"""<strong>PuTTY:</strong> load your key in PuTTYgen, and copy the text in the box at the top.""")</li>
+                                    <li>@L.Html($"""<strong>Phone:</strong> make a key in your SSH app, usually under Keys or Keychain, and copy or export its public key.""")</li>
+                                    <li>@L.Html($"""<strong>Mac or Linux:</strong> <code>cat ~/.ssh/id_ed25519.pub</code>""")</li>
                                 </ul>
                             </details>
                         </div>
                         <div class="row g-3 mb-3">
-                            <div class="col-sm-6"><label class="form-label" for="key-name">Name</label><input id="key-name" class="form-control" maxlength="100" autocomplete="off" placeholder="My phone" @bind="newKeyName" /><div class="form-text">Optional, if the key has one already.</div></div>
-                            <div class="col-sm-6"><label class="form-label" for="key-user">Logs in as</label>
+                            <div class="col-sm-6"><label class="form-label" for="key-name">@L["Name"]</label><input id="key-name" class="form-control" maxlength="100" autocomplete="off" placeholder="@L["My phone"]" @bind="newKeyName" /><div class="form-text">@L["Optional, if the key has one already."]</div></div>
+                            <div class="col-sm-6"><label class="form-label" for="key-user">@L["Logs in as"]</label>
                                 <select id="key-user" class="form-select" @bind="newKeyUser">
                                     @foreach (string user in ssh.Users)
                                     {
@@ -127,34 +126,34 @@ else
                                     }
                                 </select></div>
                         </div>
-                        <button type="submit" class="btn btn-primary" disabled="@(Busy is not null)">Add</button>
-                        <button type="button" class="btn btn-outline-secondary" @onclick="StopAdding">Cancel</button>
+                        <button type="submit" class="btn btn-primary" disabled="@(Busy is not null)">@L["Add"]</button>
+                        <button type="button" class="btn btn-outline-secondary" @onclick="StopAdding">@L["Cancel"]</button>
                     </EditForm>
                 }
-                <h3 class="h6">Other ways to log in</h3>
-                <div class="form-check"><input id="passwords" type="checkbox" class="form-check-input" @bind="passwords" /><label class="form-check-label" for="passwords">Passwords work too</label></div>
-                <div class="form-text mb-2">Without them, only the keys above work, and guessing passwords is pointless. Make sure first that every device you log in from has a key here. Passwords still work in this web app and for sudo.</div>
-                <div class="form-check"><input id="root" type="checkbox" class="form-check-input" @bind="root" /><label class="form-check-label" for="root">root can log in with a key</label></div>
-                <div class="form-text mb-3">Rarely needed: log in as yourself, and use sudo.</div>
-                <button type="button" class="btn btn-primary" disabled="@(Busy is not null || Undo is not null || passwords == ssh.Passwords && root == ssh.Root)" @onclick="SetSshAsync">Save</button>
-                <p class="form-text mb-0 mt-2">Sessions that are open stay open. Before you keep the change, check that a new one works.</p>
+                <h3 class="h6">@L["Other ways to log in"]</h3>
+                <div class="form-check"><input id="passwords" type="checkbox" class="form-check-input" @bind="passwords" /><label class="form-check-label" for="passwords">@L["Passwords work too"]</label></div>
+                <div class="form-text mb-2">@L["Without them, only the keys above work, and guessing passwords is pointless. Make sure first that every device you log in from has a key here. Passwords still work in this web app and for sudo."]</div>
+                <div class="form-check"><input id="root" type="checkbox" class="form-check-input" @bind="root" /><label class="form-check-label" for="root">@L["root can log in with a key"]</label></div>
+                <div class="form-text mb-3">@L["Rarely needed: log in as yourself, and use sudo."]</div>
+                <button type="button" class="btn btn-primary" disabled="@(Busy is not null || Undo is not null || passwords == ssh.Passwords && root == ssh.Root)" @onclick="SetSshAsync">@L["Save"]</button>
+                <p class="form-text mb-0 mt-2">@L["Sessions that are open stay open. Before you keep the change, check that a new one works."]</p>
             </div>
         </section>
     }
 
     <section class="card mb-3" id="logins">
         <div class="card-body">
-            <h2 class="h5">Logins over SSH in the last 7 days</h2>
-            <p>@(overview.Activity.Failed == 0 ? "Nobody failed to log in." : $"{overview.Activity.Failed:N0} failed, from {(overview.Activity.Attackers.Count == 50 ? "50 or more addresses" : overview.Activity.Attackers.Count == 1 ? "1 address" : $"{overview.Activity.Attackers.Count} addresses")}.")</p>
+            <h2 class="h5">@L["Logins over SSH in the last 7 days"]</h2>
+            <p>@L[overview.Activity.Failed == 0 ? "Nobody failed to log in." : $"{overview.Activity.Failed:N0} failed, from {(overview.Activity.Attackers.Count == 50 ? "50 or more addresses" : overview.Activity.Attackers.Count == 1 ? "1 address" : $"{overview.Activity.Attackers.Count} addresses")}."]</p>
             @if (overview.Activity.Attackers.Count > 0)
             {
                 <div class="table-responsive list mb-3">
                     <table class="table table-sm align-middle mb-0">
-                        <thead><tr><th>From</th><th class="text-end">Failed</th><th>Tried as</th><th>Last</th></tr></thead>
+                        <thead><tr><th>@L["From"]</th><th class="text-end">@L["Failed"]</th><th>@L["Tried as"]</th><th>@L["Last"]</th></tr></thead>
                         <tbody>
                             @foreach (var attacker in overview.Activity.Attackers)
                             {
-                                <tr @key="attacker.Address"><td class="text-break">@attacker.Address</td><td class="text-end">@attacker.Count.ToString("N0")</td><td class="text-break">@string.Join(", ", attacker.Names)</td><td class="text-nowrap">@attacker.Last.ToString("MMM d, HH:mm", System.Globalization.CultureInfo.InvariantCulture)</td></tr>
+                                <tr @key="attacker.Address"><td class="text-break">@attacker.Address</td><td class="text-end">@attacker.Count.ToString("N0")</td><td class="text-break">@string.Join(", ", attacker.Names)</td><td class="text-nowrap">@L.Date(attacker.Last, "MMM d, HH:mm")</td></tr>
                             }
                         </tbody>
                     </table>
@@ -162,26 +161,26 @@ else
             }
             @if (overview.Activity.Logins.Count > 0)
             {
-                <h3 class="h6">Who got in</h3>
+                <h3 class="h6">@L["Who got in"]</h3>
                 <ul class="list-group mb-3">
                     @foreach (var login in overview.Activity.Logins)
                     {
-                        <li class="list-group-item py-1"><strong>@login.User</strong> from @login.Address with a @(login.With == "publickey" ? "key" : login.With), last on @login.Time.ToString("MMM d 'at' HH:mm", System.Globalization.CultureInfo.InvariantCulture)</li>
+                        <li class="list-group-item py-1">@L.Html($"""<strong>{login.User}</strong> from {login.Address} with a {(L[login.With == "publickey" ? "key" : login.With])}, last on {L.Date(login.Time, "MMM d, HH:mm")}""")</li>
                     }
                 </ul>
             }
             <div class="form-check form-switch">
                 <input @key="Changes" id="blocking" type="checkbox" role="switch" class="form-check-input" checked="@overview.Blocking" disabled="@(Busy is not null)" @onchange="() => SetBlockingAsync(!overview.Blocking)" />
-                <label class="form-check-label" for="blocking">Block addresses that guess passwords</label>
+                <label class="form-check-label" for="blocking">@L["Block addresses that guess passwords"]</label>
             </div>
-            <div class="form-text">After 5 wrong tries in 10 minutes, for an hour, then a day, then a week. Never your own network, so typos can't lock you out. It only matters if SSH can be reached from the internet.</div>
+            <div class="form-text">@L["After 5 wrong tries in 10 minutes, for an hour, then a day, then a week. Never your own network, so typos can't lock you out. It only matters if SSH can be reached from the internet."]</div>
             @if (overview.Blocked.Count > 0)
             {
                 <ul class="list-group mt-3">
                     @foreach (var blocked in overview.Blocked)
                     {
-                        <li class="list-group-item d-flex align-items-center" @key="blocked.Address"><span class="me-auto">@blocked.Address, for another @HealthReader.FormatDuration(blocked.Left)</span>
-                            <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@(Busy is not null)" aria-label="@($"Unblock {blocked.Address}")" @onclick="() => UnblockAsync(blocked.Address)">Unblock</button></li>
+                        <li class="list-group-item d-flex align-items-center" @key="blocked.Address"><span class="me-auto">@L.F($"{blocked.Address}, for another {HealthReader.FormatDuration(blocked.Left)}")</span>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@(Busy is not null)" aria-label="@L.F($"Unblock {blocked.Address}")" @onclick="() => UnblockAsync(blocked.Address)">@L["Unblock"]</button></li>
                     }
                 </ul>
             }

@@ -6,49 +6,49 @@
 
 <AppTitle Page="Updates" />
 
-<h1 class="h2 mb-3">Updates</h1>
+<h1 class="h2 mb-3">@L["Updates"]</h1>
 
 <ChangeResult Busy="@Busy" Message="@Message" Failed="@Failed" />
 
 @if (restarting)
 {
-    <p class="alert alert-info">This machine restarts now. Load this page again in a minute or two.</p>
+    <p class="alert alert-info">@L["This machine restarts now. Load this page again in a minute or two."]</p>
 }
 else if (overview is null)
 {
-    <p class="text-secondary">@(Message is null ? "Reading the updates..." : "")</p>
+    <p class="text-secondary">@L[Message is null ? "Reading the updates..." : ""]</p>
 }
 else
 {
     @if (overview.Restart is not null && !overview.Running)
     {
         <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2">
-            <span class="me-auto"><strong>Restart needed.</strong> @(overview.Restart).</span>
+            <span class="me-auto">@L.Html($"""<strong>Restart needed.</strong> {(overview.Restart)}.""")</span>
             @if (confirming)
             {
-                <span>Everything on it stops for a minute or two.</span>
-                <button type="button" class="btn btn-warning btn-sm" disabled="@(Busy is not null)" @onclick="RestartAsync">Restart</button>
-                <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => confirming = false">Cancel</button>
+                <span>@L["Everything on it stops for a minute or two."]</span>
+                <button type="button" class="btn btn-warning btn-sm" disabled="@(Busy is not null)" @onclick="RestartAsync">@L["Restart"]</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => confirming = false">@L["Cancel"]</button>
             }
             else
             {
-                <button type="button" class="btn btn-outline-dark btn-sm" disabled="@(Busy is not null)" @onclick="() => confirming = true">Restart...</button>
+                <button type="button" class="btn btn-outline-dark btn-sm" disabled="@(Busy is not null)" @onclick="() => confirming = true">@L["Restart..."]</button>
             }
         </div>
     }
     @if (overview.Running)
     {
-        <p class="alert alert-info" role="status">Installing updates. You can leave this page. If the web app itself restarts, load it again.</p>
+        <p class="alert alert-info" role="status">@L["Installing updates. You can leave this page. If the web app itself restarts, load it again."]</p>
     }
     else if (overview.Report.LastRun is { } run)
     {
         if (run.Finished is null)
         {
-            <p class="alert alert-warning">The last installation was cut off. Start it again to finish it.</p>
+            <p class="alert alert-warning">@L["The last installation was cut off. Start it again to finish it."]</p>
         }
         else if (run.Problem is not null)
         {
-            <p class="alert alert-danger">@run.Problem What it said is below.</p>
+            <p class="alert alert-danger">@L.F($"{run.Problem} What it said is below.")</p>
         }
     }
     @if (!string.IsNullOrWhiteSpace(overview.Output))
@@ -59,19 +59,19 @@ else
     <section class="card mb-3">
         <div class="card-body">
             <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-                <h2 class="h5 mb-0 me-auto">@(overview.Running ? "Installing" : overview.Waiting.Count == 0 ? "Nothing is waiting" : $"{overview.Waiting.Count} waiting")</h2>
-                <button type="button" class="btn btn-outline-primary btn-sm" disabled="@(Busy is not null || overview.Running)" @onclick="CheckAsync">Look for updates</button>
+                <h2 class="h5 mb-0 me-auto">@L[overview.Running ? "Installing" : overview.Waiting.Count == 0 ? "Nothing is waiting" : $"{overview.Waiting.Count} waiting"]</h2>
+                <button type="button" class="btn btn-outline-primary btn-sm" disabled="@(Busy is not null || overview.Running)" @onclick="CheckAsync">@L["Look for updates"]</button>
             </div>
             <p class="text-secondary small">
-                @(overview.Report.Checked is { } time ? $"Last looked {HealthReader.FormatDuration(DateTimeOffset.Now - time)} ago." : "This page hasn't looked yet.")
+                @L[overview.Report.Checked is { } time ? $"Last looked {HealthReader.FormatDuration(DateTimeOffset.Now - time)} ago." : "This page hasn't looked yet."]
                 @if (overview.Report.LastRun is { Finished: { } finished, Problem: null } last)
                 {
-                    <text>Last installed @last.Count, @HealthReader.FormatDuration(DateTimeOffset.Now - finished) ago.</text>
+                    <text>@L.F($"Last installed {last.Count}, {HealthReader.FormatDuration(DateTimeOffset.Now - finished)} ago.")</text>
                 }
             </p>
             @if (overview.Report.Problem is not null)
             {
-                <p class="alert alert-warning">Some sources couldn't be read, so there may be more. @overview.Report.Problem</p>
+                <p class="alert alert-warning">@L.F($"Some sources couldn't be read, so there may be more. {overview.Report.Problem}")</p>
             }
             @if (overview.Waiting.Count > 0)
             {
@@ -79,17 +79,17 @@ else
                 <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
                     @if (chosen is null)
                     {
-                        <button type="button" class="btn btn-primary" disabled="@(Busy is not null)" @onclick="() => chosen = false">Install all...</button>
+                        <button type="button" class="btn btn-primary" disabled="@(Busy is not null)" @onclick="() => chosen = false">@L["Install all..."]</button>
                         @if (security > 0 && security < overview.Waiting.Count)
                         {
-                            <button type="button" class="btn btn-outline-primary" disabled="@(Busy is not null)" @onclick="() => chosen = true">Only the @(security == 1 ? "security fix" : $"{security} security fixes")...</button>
+                            <button type="button" class="btn btn-outline-primary" disabled="@(Busy is not null)" @onclick="() => chosen = true">@L[security == 1 ? "Only the security fix..." : $"Only the {security} security fixes..."]</button>
                         }
                     }
                     else
                     {
-                        <span>Services that are updated restart, such as a database. Settings that you changed stay.</span>
-                        <button type="button" class="btn btn-primary btn-sm" disabled="@(Busy is not null)" @onclick="InstallAsync">Install @(chosen.Value ? security : overview.Waiting.Count)</button>
-                        <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => chosen = null">Cancel</button>
+                        <span>@L["Services that are updated restart, such as a database. Settings that you changed stay."]</span>
+                        <button type="button" class="btn btn-primary btn-sm" disabled="@(Busy is not null)" @onclick="InstallAsync">@L.F($"Install {(chosen.Value ? security : overview.Waiting.Count)}")</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => chosen = null">@L["Cancel"]</button>
                     }
                 </div>
                 <div class="table-responsive list">
@@ -102,14 +102,14 @@ else
                                         <strong>@package.Name</strong>
                                         @if (package.Security)
                                         {
-                                            <span class="badge text-bg-danger ms-1">Security</span>
+                                            <span class="badge text-bg-danger ms-1">@L["Security"]</span>
                                         }
-                                        <div class="small text-secondary versions">@(package.From is null ? $"New: {package.To}" : $"{package.From} → {package.To}")</div>
+                                        <div class="small text-secondary versions">@L[package.From is null ? $"New: {package.To}" : $"{package.From} → {package.To}"]</div>
                                     </td>
                                     <td class="text-end">
                                         @if (package.From is not null)
                                         {
-                                            <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@(Busy is not null)" aria-label="@($"Hold {package.Name}")" @onclick="() => HoldAsync(package.Name, true)">Hold</button>
+                                            <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@(Busy is not null)" aria-label="@L.F($"Hold {package.Name}")" @onclick="() => HoldAsync(package.Name, true)">@L["Hold"]</button>
                                         }
                                     </td>
                                 </tr>
@@ -120,7 +120,7 @@ else
             }
             @if (overview.Left.Count > 0)
             {
-                <p class="small text-secondary mt-3 mb-0">These need other packages to be removed, so look at them yourself with <code>sudo apt full-upgrade</code>: @string.Join(", ", overview.Left)</p>
+                <p class="small text-secondary mt-3 mb-0">@L.Html($"""These need other packages to be removed, so look at them yourself with <code>sudo apt full-upgrade</code>: {string.Join(", ", overview.Left)}""")</p>
             }
         </div>
     </section>
@@ -129,17 +129,17 @@ else
         <div class="card-body">
             <div class="form-check form-switch mb-0">
                 <input @key="Changes" id="daily" type="checkbox" role="switch" class="form-check-input" checked="@overview.Report.Daily" disabled="@(Busy is not null)" @onchange="() => SetDailyAsync(!overview.Report.Daily)" />
-                <label class="form-check-label" for="daily">Look for updates every day</label>
+                <label class="form-check-label" for="daily">@L["Look for updates every day"]</label>
             </div>
-            <div class="form-text">Security fixes then show up at the top of every page, and by email if alerts are on. Nothing is installed by itself.</div>
+            <div class="form-text">@L["Security fixes then show up at the top of every page, and by email if alerts are on. Nothing is installed by itself."]</div>
             @if (overview.Held.Count > 0)
             {
-                <h2 class="h6 mt-3">Held, so they stay as they are</h2>
+                <h2 class="h6 mt-3">@L["Held, so they stay as they are"]</h2>
                 <ul class="list-group">
                     @foreach (string name in overview.Held)
                     {
                         <li class="list-group-item d-flex align-items-center" @key="name"><span class="me-auto">@name</span>
-                            <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@(Busy is not null)" aria-label="@($"Release {name}")" @onclick="() => HoldAsync(name, false)">Release</button></li>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@(Busy is not null)" aria-label="@L.F($"Release {name}")" @onclick="() => HoldAsync(name, false)">@L["Release"]</button></li>
                     }
                 </ul>
             }

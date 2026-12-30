@@ -1,0 +1,22 @@
+@* Works without a live connection, so that the login page can have it too. *@
+@inject NavigationManager Navigation
+
+<details class="menu">
+    <summary class="btn btn-sm btn-outline-secondary" title="@L["Language"]" aria-label="@L.F($"Language: {Texts.Find(L.Code)!.Name}")">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><circle cx="8" cy="8" r="6.3" /><path d="M1.700 8h12.600M8 1.700c2.200 2 2.900 4 2.900 6.300S10.200 12.300 8 14.300C5.800 12.300 5.100 10.300 5.100 8S5.800 3.700 8 1.700z" /></svg>
+        <span class="short">@L.Code.ToUpperInvariant()</span>
+    </summary>
+    <ul class="panel">
+        @foreach (var language in Texts.Languages)
+        {
+            <li>
+                <a href="@Link(language)" lang="@language.Code" data-enhance-nav="false" class="@(language.Code == L.Code ? "chosen" : null)" aria-current="@(language.Code == L.Code ? "true" : null)">@language.Name</a>
+            </li>
+        }
+    </ul>
+</details>
+
+@code {
+    private string Link(Language language) =>
+        $"/language?to={language.Code}&back={Uri.EscapeDataString("/" + Navigation.ToBaseRelativePath(Navigation.Uri))}";
+}

@@ -1,10 +1,10 @@
 @if (Busy is not null)
 {
-    <p class="alert alert-info" role="status">@Busy</p>
+    <p class="alert alert-info" role="status">@L[Busy]</p>
 }
 @if (Message is not null)
 {
-    <p class="alert alert-@(Failed ? "danger" : "success") message" role="alert">@Message</p>
+    <p class="alert alert-@(Failed ? "danger" : "success") message" role="alert">@L[Message]</p>
 }
 
 @code {

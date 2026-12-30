@@ -5,10 +5,9 @@
     var left = end - DateTime.UtcNow;
     <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2 undo" role="alert">
         <span class="me-auto">
-            Can you still reach this machine? If you don't keep the change, it undoes itself in
-            <strong>@(left > TimeSpan.Zero ? $"{left:m\\:ss}" : "a moment")</strong>: @Undo.What.
+            @L.Html($"""Can you still reach this machine? If you don't keep the change, it undoes itself in <strong>{(L[left > TimeSpan.Zero ? $"{left:m\\:ss}" : "a moment"])}</strong>: {L[Undo.What]}.""")
         </span>
-        <button type="button" class="btn btn-success" disabled="@Disabled" @onclick="OnKeep">Keep the change</button>
+        <button type="button" class="btn btn-success" disabled="@Disabled" @onclick="OnKeep">@L["Keep the change"]</button>
     </div>
 }
 

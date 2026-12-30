@@ -4,6 +4,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <!-- Lets the self-contained package run without the ICU libraries installed. -->
     <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Texts has its own names of days and months, and only needs the codes of the languages. -->
+    <PredefinedCulturesOnly>false</PredefinedCulturesOnly>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>

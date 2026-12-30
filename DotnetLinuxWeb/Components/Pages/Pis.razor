@@ -6,20 +6,20 @@
 
 <AppTitle Page="All my Pis" />
 
-<h1 class="h2 mb-3">All my Pis</h1>
+<h1 class="h2 mb-3">@L["All my Pis"]</h1>
 
 <ChangeResult Busy="@Busy" Message="@Message" Failed="@Failed" />
 
 @if (overview is null)
 {
-    <p class="text-secondary">@(Message is null ? "Asking the others..." : "")</p>
+    <p class="text-secondary">@L[Message is null ? "Asking the others..." : ""]</p>
 }
 else
 {
     <div class="pis mb-3">
         @if (self is not null)
         {
-            @Card(Environment.MachineName, "This one", null, self, null, null)
+            @Card(Environment.MachineName, L["This one"], null, self, null, null)
         }
         @foreach (var other in overview.Others)
         {
@@ -29,23 +29,23 @@ else
 
     <section class="card mb-3">
         <div class="card-body">
-            <h2 class="h5">Add a Pi</h2>
-            <p>It needs this web app too, in version 1.17.0 or later. Open this page on the other Pi, show its code under "Let others see this Pi", and copy it here.</p>
+            <h2 class="h5">@L["Add a Pi"]</h2>
+            <p>@L["It needs this web app too, in version 1.17.0 or later. Open this page on the other Pi, show its code under \"Let others see this Pi\", and copy it here."]</p>
             <EditForm Model="this" OnSubmit="AddAsync" FormName="add">
                 <div class="row g-3 mb-3">
-                    <div class="col-sm-5"><label class="form-label" for="address">Name or address</label><input id="address" class="form-control" required autocomplete="off" autocapitalize="none" placeholder="10.0.0.20" @bind="address" /></div>
-                    <div class="col-sm-7"><label class="form-label" for="code">Its code</label><input id="code" class="form-control font-monospace" required autocomplete="off" autocapitalize="none" spellcheck="false" @bind="code" /></div>
+                    <div class="col-sm-5"><label class="form-label" for="address">@L["Name or address"]</label><input id="address" class="form-control" required autocomplete="off" autocapitalize="none" placeholder="10.0.0.20" @bind="address" /></div>
+                    <div class="col-sm-7"><label class="form-label" for="code">@L["Its code"]</label><input id="code" class="form-control font-monospace" required autocomplete="off" autocapitalize="none" spellcheck="false" @bind="code" /></div>
                 </div>
-                <button type="submit" class="btn btn-primary" disabled="@(Busy is not null)">Add</button>
+                <button type="submit" class="btn btn-primary" disabled="@(Busy is not null)">@L["Add"]</button>
             </EditForm>
-            <p class="form-text mb-0 mt-3">If alerts are on here, you also get an email when a Pi on this page stops answering.</p>
+            <p class="form-text mb-0 mt-3">@L["If alerts are on here, you also get an email when a Pi on this page stops answering."]</p>
         </div>
     </section>
 
     <section class="card mb-3">
         <div class="card-body">
-            <h2 class="h5">Let others see this Pi</h2>
-            <p>Whoever has the code can see how this machine is doing. They can't change anything with it.</p>
+            <h2 class="h5">@L["Let others see this Pi"]</h2>
+            <p>@L["Whoever has the code can see how this machine is doing. They can't change anything with it."]</p>
             @if (shared is not null)
             {
                 <p class="border rounded bg-body-tertiary p-2 font-monospace user-select-all text-break" id="shared">@shared</p>
@@ -53,17 +53,17 @@ else
             <div class="d-flex flex-wrap gap-2">
                 @if (shared is null)
                 {
-                    <button type="button" class="btn btn-outline-primary btn-sm" disabled="@(Busy is not null)" @onclick="() => ShareAsync(false)">Show the code</button>
+                    <button type="button" class="btn btn-outline-primary btn-sm" disabled="@(Busy is not null)" @onclick="() => ShareAsync(false)">@L["Show the code"]</button>
                 }
                 @if (overview.Shared)
                 {
-                    <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@(Busy is not null)" @onclick="() => ShareAsync(true)">Make a new code</button>
-                    <button type="button" class="btn btn-outline-danger btn-sm" disabled="@(Busy is not null)" @onclick="UnshareAsync">Stop sharing</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@(Busy is not null)" @onclick="() => ShareAsync(true)">@L["Make a new code"]</button>
+                    <button type="button" class="btn btn-outline-danger btn-sm" disabled="@(Busy is not null)" @onclick="UnshareAsync">@L["Stop sharing"]</button>
                 }
             </div>
             @if (overview.Shared)
             {
-                <p class="form-text mb-0 mt-2">A new code locks out everybody with the old one.</p>
+                <p class="form-text mb-0 mt-2">@L["A new code locks out everybody with the old one."]</p>
             }
         </div>
     </section>
@@ -86,39 +86,39 @@ else
                 <div class="d-flex flex-wrap align-items-center gap-2">
                     <h2 class="h5 mb-0">@name</h2>
                     <span class="badge text-bg-@(report is null || troubles.Any(t => t.Level == HealthLevel.Problem) ? "danger" : troubles.Count > 0 ? "warning" : "success")">
-                        @(report is null ? "No answer" : troubles.Count == 0 ? "All good" : troubles.Count == 1 ? troubles[0].Level.ToString() : $"{troubles.Count} troubles")
+                        @L[report is null ? "No answer" : troubles.Count == 0 ? "All good" : troubles.Count == 1 ? troubles[0].Level.ToString() : $"{troubles.Count} troubles"]
                     </span>
                 </div>
-                <p class="small text-secondary mb-2">@where@(report is null ? "" : $", up {HealthReader.FormatDuration(report.Uptime)}, version {report.Version}")</p>
+                <p class="small text-secondary mb-2">@where@(report is null ? "" : L.F($", up {HealthReader.FormatDuration(report.Uptime)}, version {report.Version}"))</p>
                 @if (problem is not null)
                 {
-                    <p class="text-danger mb-2">@problem</p>
+                    <p class="text-danger mb-2">@L[problem]</p>
                 }
                 @foreach (var trouble in troubles)
                 {
-                    <div class="alert alert-@ServiceBadge.Color(trouble.Level) py-1 px-2 mb-2 small"><strong>@trouble.Name:</strong> @trouble.Value</div>
+                    <div class="alert alert-@ServiceBadge.Color(trouble.Level) py-1 px-2 mb-2 small"><strong>@L[trouble.Name]:</strong> @L[trouble.Value]</div>
                 }
                 @if (report is not null)
                 {
                     <dl class="small values mb-2">
                         @foreach (var check in report.Checks.Where(c => c.Level == HealthLevel.Ok && Shown.Contains(c.Name)))
                         {
-                            <dt>@check.Name</dt><dd>@check.Value</dd>
+                            <dt>@L[check.Name]</dt><dd>@L[check.Value]</dd>
                         }
                     </dl>
                 }
                 @if (pi is not null)
                 {
                     <div class="d-flex flex-wrap gap-2">
-                        <a class="btn btn-outline-primary btn-sm" href="@link" target="_blank" rel="noopener">Open</a>
+                        <a class="btn btn-outline-primary btn-sm" href="@link" target="_blank" rel="noopener">@L["Open"]</a>
                         @if (removing == pi.Id)
                         {
-                            <button type="button" class="btn btn-danger btn-sm" disabled="@(Busy is not null)" @onclick="() => RemoveAsync(pi, name)">Remove</button>
-                            <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => removing = null">Cancel</button>
+                            <button type="button" class="btn btn-danger btn-sm" disabled="@(Busy is not null)" @onclick="() => RemoveAsync(pi, name)">@L["Remove"]</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => removing = null">@L["Cancel"]</button>
                         }
                         else
                         {
-                            <button type="button" class="btn btn-outline-danger btn-sm" disabled="@(Busy is not null)" aria-label="@($"Remove {name}")" @onclick="() => removing = pi.Id">Remove...</button>
+                            <button type="button" class="btn btn-outline-danger btn-sm" disabled="@(Busy is not null)" aria-label="@L.F($"Remove {name}")" @onclick="() => removing = pi.Id">@L["Remove..."]</button>
                         }
                     </div>
                 }

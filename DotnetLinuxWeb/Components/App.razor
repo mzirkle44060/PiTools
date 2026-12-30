@@ -1,6 +1,6 @@
 ﻿@inject Appearance Look
 <!DOCTYPE html>
-<html lang="en" data-theme="@Look.Current.Id" data-bs-theme="@(Look.Current.Dark ? "dark" : "light")"
+<html lang="@(L.Code == "zh" ? "zh-Hans" : L.Code)" data-theme="@Look.Current.Id" data-bs-theme="@(Look.Current.Dark ? "dark" : "light")"
       data-day="@(Follows ? Appearance.Day.Id : null)" data-night="@(Follows ? Appearance.Night.Id : null)">
 
 <head>

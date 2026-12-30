@@ -11,13 +11,13 @@
             {
                 @foreach (var series in Series)
                 {
-                    <span class="small"><span class="key @series.Color"></span> @series.Name</span>
+                    <span class="small"><span class="key @series.Color"></span> @L[series.Name]</span>
                 }
             }
         </div>
         <p class="small text-secondary mb-2">@Summary</p>
-        <div class="frame" tabindex="0" role="img" aria-label="@($"{Title}. {Summary}. Use the arrow keys to read values.")"
-             data-times="@string.Join('|', Series[0].Points.Select(p => p.Time.ToLocalTime().ToString("ddd MMM d, HH:mm", CultureInfo.InvariantCulture)))">
+        <div class="frame" tabindex="0" role="img" aria-label="@L.F($"{Title}. {Summary}. Use the arrow keys to read values.")"
+             data-times="@string.Join('|', Series[0].Points.Select(p => L.Date(p.Time, "ddd MMM d, HH:mm")))">
             <div class="scale" aria-hidden="true">
                 @foreach (double tick in Ticks)
                 {
@@ -51,7 +51,7 @@
                 <div class="tip" hidden role="status"></div>
                 @foreach (var series in Series)
                 {
-                    <span hidden class="values" data-name="@(Series.Count > 1 ? series.Name : "")" data-color="@series.Color"
+                    <span hidden class="values" data-name="@(Series.Count > 1 ? L[series.Name] : "")" data-color="@series.Color"
                           data-values="@string.Join('|', series.Points.Select(Describe))"></span>
                 }
             </div>
@@ -61,7 +61,7 @@
                     double at = (time - From) / (To - From);
                     @if (at is > 0.03 and < 0.97)
                     {
-                        <span style="@Css($"left:{100 * at:0.##}%")">@time.ToLocalTime().ToString((To - From).TotalHours <= 25 ? "HH:mm" : "MMM d", CultureInfo.InvariantCulture)</span>
+                        <span style="@Css($"left:{100 * at:0.##}%")">@L.Date(time, (To - From).TotalHours <= 25 ? "HH:mm" : "MMM d")</span>
                     }
                 }
             </div>
@@ -100,9 +100,9 @@
             {
                 var points = s.Points.Where(p => p.Average is not null).ToList();
                 if (points.Count == 0)
-                    return "Nothing was recorded";
-                string name = Series.Count > 1 ? $"{s.Name} " : "";
-                return $"{name}{Format(points.Min(p => p.Low!.Value))} to {Format(points.Max(p => p.High!.Value))}, {Format(points.Average(p => p.Average!.Value))} on average";
+                    return L["Nothing was recorded"];
+                string name = Series.Count > 1 ? $"{L[s.Name]} " : "";
+                return L.F($"{name}{Format(points.Min(p => p.Low!.Value))} to {Format(points.Max(p => p.High!.Value))}, {Format(points.Average(p => p.Average!.Value))} on average");
             }));
         }
     }

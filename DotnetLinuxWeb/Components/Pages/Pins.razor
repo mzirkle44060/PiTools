@@ -6,10 +6,10 @@
 <AppTitle Page="GPIO pins" />
 
 <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
-    <h1 class="h2 mb-0 me-auto">GPIO pins</h1>
+    <h1 class="h2 mb-0 me-auto">@L["GPIO pins"]</h1>
     @if (overview is not null)
     {
-        <button type="button" class="btn btn-sm btn-@(live ? "primary" : "outline-primary")" aria-pressed="@(live ? "true" : "false")" @onclick="ToggleLive">@(live ? "Watching" : "Watch live")</button>
+        <button type="button" class="btn btn-sm btn-@(live ? "primary" : "outline-primary")" aria-pressed="@(live ? "true" : "false")" @onclick="ToggleLive">@L[live ? "Watching" : "Watch live"]</button>
     }
 </div>
 
@@ -17,7 +17,7 @@
 
 @if (overview is null)
 {
-    <p class="text-secondary">@(Message is null ? "Reading the pins..." : "")</p>
+    <p class="text-secondary">@L[Message is null ? "Reading the pins..." : ""]</p>
 }
 else
 {
@@ -25,7 +25,7 @@ else
         <section class="card">
             <div class="card-body">
                 <h2 class="h5">@overview.Model</h2>
-                <p class="text-secondary small">As on the board, with pin 1 at the end away from the USB ports. Choose a pin to set it up.</p>
+                <p class="text-secondary small">@L["As on the board, with pin 1 at the end away from the USB ports. Choose a pin to set it up."]</p>
                 <div class="header-pins">
                     @for (int i = 0; i < PinManager.Header.Count; i++)
                     {
@@ -34,19 +34,19 @@ else
                         var pin = int.TryParse(label, out int number) ? overview.Pins.FirstOrDefault(p => p.Number == number) : null;
                         if (pin is null)
                         {
-                            <div class="pin @(position % 2 == 1 ? "left" : "right")"><span class="text text-secondary">@label</span><span class="dot @(label switch { "5 V" => "five", "3.3 V" => "three", _ => "ground" })">@position</span></div>
+                            <div class="pin @(position % 2 == 1 ? "left" : "right")"><span class="text text-secondary">@L[label]</span><span class="dot @(label switch { "5 V" => "five", "3.3 V" => "three", _ => "ground" })">@position</span></div>
                         }
                         else
                         {
                             <button type="button" class="pin @(position % 2 == 1 ? "left" : "right") @(selected == number ? "selected" : "")" aria-pressed="@(selected == number ? "true" : "false")"
-                                    aria-label="@($"GPIO {number}, {pin.Function}{(pin.High is null ? "" : pin.High.Value ? ", high" : ", low")}")" @onclick="() => Select(pin)">
-                                <span class="text"><strong>GPIO @number</strong> <span class="detail">@(pin.Name != "" ? pin.Name : pin.Function == "unused" ? "" : pin.Function)</span></span>
+                                    aria-label="@L.F($"GPIO {number}, {L[pin.Function]}{L[pin.High is null ? "" : pin.High.Value ? ", high" : ", low"]}")" @onclick="() => Select(pin)">
+                                <span class="text"><strong>@L.F($"GPIO {number}")</strong> <span class="detail">@(pin.Name != "" ? pin.Name : pin.Function == "unused" ? "" : L[pin.Function])</span></span>
                                 <span class="dot @(pin.High == true ? "high" : pin.High == false ? "low" : "")">@position</span>
                             </button>
                         }
                     }
                 </div>
-                <p class="legend small text-secondary mb-0 mt-3"><span class="dot high"></span> high <span class="dot low"></span> low <span class="dot"></span> unused <span class="dot five"></span> 5 V <span class="dot three"></span> 3.3 V <span class="dot ground"></span> ground</p>
+                <p class="legend small text-secondary mb-0 mt-3"><span class="dot high"></span> @L["high"] <span class="dot low"></span> @L["low"] <span class="dot"></span> @L["unused"] <span class="dot five"></span> 5 V <span class="dot three"></span> 3.3 V <span class="dot ground"></span> @L["ground"]</p>
             </div>
         </section>
 
@@ -55,60 +55,60 @@ else
             {
                 <section class="card mb-3 chosen" id="chosen">
                     <div class="card-body">
-                        <h2 class="h5">GPIO @chosen.Number <span class="text-secondary fw-normal">on pin @(PinManager.Header.ToList().IndexOf(chosen.Number.ToString()) + 1)</span></h2>
-                        <p>Now: @HealthReader.Capitalize(chosen.Function)@(chosen.High is null ? "" : chosen.High.Value ? ", high" : ", low")@(chosen.Kept is null ? "" : ". Set again after a restart").</p>
+                        <h2 class="h5">@L.F($"GPIO {chosen.Number}") <span class="text-secondary fw-normal">@L.F($"on pin {(PinManager.Header.ToList().IndexOf(chosen.Number.ToString()) + 1)}")</span></h2>
+                        <p>@L.F($"Now: {L[HealthReader.Capitalize(chosen.Function)]}{(L[chosen.High is null ? "" : chosen.High.Value ? ", high" : ", low"])}{(L[chosen.Kept is null ? "" : ". Set again after a restart"])}.")</p>
                         <EditForm Model="this" OnSubmit="SetAsync" FormName="pin">
                             @if (chosen.Locked is not null)
                             {
-                                <p class="alert alert-secondary">@chosen.Locked</p>
+                                <p class="alert alert-secondary">@L[chosen.Locked]</p>
                             }
                             else
                             {
                                 <div class="mb-3">
-                                    <label class="form-label" for="use">Use it as</label>
+                                    <label class="form-label" for="use">@L["Use it as"]</label>
                                     <select id="use" class="form-select" @bind="use">
                                         @foreach (var (value, name) in Uses)
                                         {
-                                            <option value="@value">@name</option>
+                                            <option value="@value">@L[name]</option>
                                         }
                                     </select>
                                     @if (use is nameof(PinUse.OutputHigh) or nameof(PinUse.OutputLow))
                                     {
-                                        <div class="form-text">Only set an output if you know what is connected: two outputs against each other can damage both. A pin can light an LED through a resistor, but a relay or motor needs a driver.</div>
+                                        <div class="form-text">@L["Only set an output if you know what is connected: two outputs against each other can damage both. A pin can light an LED through a resistor, but a relay or motor needs a driver."]</div>
                                     }
                                 </div>
                             }
                             <div class="mb-3">
-                                <label class="form-label" for="name">What is connected</label>
-                                <input id="name" class="form-control" maxlength="40" autocomplete="off" placeholder="Garden pump" @bind="name" />
+                                <label class="form-label" for="name">@L["What is connected"]</label>
+                                <input id="name" class="form-control" maxlength="40" autocomplete="off" placeholder="@L["Garden pump"]" @bind="name" />
                             </div>
                             @if (chosen.Locked is null)
                             {
-                                <div class="form-check mb-3"><input id="keep" type="checkbox" class="form-check-input" disabled="@(use == nameof(PinUse.Unused))" @bind="keep" /><label class="form-check-label" for="keep">Set it again after a restart</label></div>
+                                <div class="form-check mb-3"><input id="keep" type="checkbox" class="form-check-input" disabled="@(use == nameof(PinUse.Unused))" @bind="keep" /><label class="form-check-label" for="keep">@L["Set it again after a restart"]</label></div>
                             }
-                            <button type="submit" class="btn btn-primary" disabled="@(Busy is not null)">@(chosen.Locked is null ? "Set" : "Save")</button>
-                            <button type="button" class="btn btn-outline-secondary" @onclick="() => selected = null">Close</button>
+                            <button type="submit" class="btn btn-primary" disabled="@(Busy is not null)">@L[chosen.Locked is null ? "Set" : "Save"]</button>
+                            <button type="button" class="btn btn-outline-secondary" @onclick="() => selected = null">@L["Close"]</button>
                         </EditForm>
-                        <p class="form-text mb-0 mt-3">Some programs take pins without telling Linux, so a pin that looks free may not be.</p>
+                        <p class="form-text mb-0 mt-3">@L["Some programs take pins without telling Linux, so a pin that looks free may not be."]</p>
                     </div>
                 </section>
             }
 
             <section class="card mb-3">
                 <div class="card-body">
-                    <h2 class="h5">Buses</h2>
+                    <h2 class="h5">@L["Buses"]</h2>
                     <ul class="list-group list-group-flush">
                         @foreach (var bus in overview.Buses)
                         {
                             var (title, text) = Explain(bus.Bus);
                             <li class="list-group-item px-0 d-flex align-items-start gap-2" @key="bus.Bus">
                                 <div class="me-auto">
-                                    <strong>@title</strong>
+                                    <strong>@L[title]</strong>
                                     @if (bus.On != bus.Working)
                                     {
-                                        <span class="badge text-bg-warning ms-1">@(bus.On ? "On" : "Off") after a restart</span>
+                                        <span class="badge text-bg-warning ms-1">@L.F($"{(L[bus.On ? "On" : "Off"])} after a restart")</span>
                                     }
-                                    <div class="small text-secondary">@text</div>
+                                    <div class="small text-secondary">@L[text]</div>
                                 </div>
                                 <div class="form-check form-switch"><input @key="Changes" type="checkbox" role="switch" class="form-check-input" aria-label="@title" checked="@bus.On" disabled="@(Busy is not null)" @onchange="() => SetBusAsync(bus.Bus, !bus.On)" /></div>
                             </li>
@@ -116,25 +116,25 @@ else
                     </ul>
                     @if (overview.Buses.Any(b => b.Bus == PinBus.I2c && b.Working))
                     {
-                        <button type="button" class="btn btn-outline-primary btn-sm mt-2" disabled="@(Busy is not null)" @onclick="ScanAsync">Look for I2C devices</button>
-                        <div class="form-text">Almost always harmless, but a few devices don't like being asked.</div>
+                        <button type="button" class="btn btn-outline-primary btn-sm mt-2" disabled="@(Busy is not null)" @onclick="ScanAsync">@L["Look for I2C devices"]</button>
+                        <div class="form-text">@L["Almost always harmless, but a few devices don't like being asked."]</div>
                     }
                     @if (devices is { Count: 0 })
                     {
-                        <p class="mb-0 mt-2">Nothing was found. Check the wires, and that the device has power.</p>
+                        <p class="mb-0 mt-2">@L["Nothing was found. Check the wires, and that the device has power."]</p>
                     }
                     @if (devices is { Count: > 0 })
                     {
                         <ul class="mb-0 mt-2">
                             @foreach (var device in devices)
                             {
-                                <li><code>@device.Address</code> @(device.Driver ? "In use by a driver" : device.Hint is null ? "" : $"Often a {device.Hint}")</li>
+                                <li><code>@device.Address</code> @L[device.Driver ? "In use by a driver" : device.Hint is null ? "" : $"Often a {device.Hint}"]</li>
                             }
                         </ul>
                     }
                     @if (overview.OneWire.Count > 0)
                     {
-                        <h3 class="h6 mt-3">1-Wire devices</h3>
+                        <h3 class="h6 mt-3">@L["1-Wire devices"]</h3>
                         <ul class="mb-0">
                             @foreach (var device in overview.OneWire)
                             {
