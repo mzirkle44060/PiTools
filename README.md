@@ -17,13 +17,16 @@ Looks after Raspberry Pis that have no screen, keyboard or mouse. There are thre
 +----------+-------------------------+
 ```
 
-Turn on the screen and Claude, each for your own user on the Pi:
+Turn on what you want to use. The screen and Claude are for your own user on the Pi, the web app is for the whole Pi:
 
 ```bash
 login-screen on          # opens at every SSH login
 claude-pi install        # installs Claude Code. Needs a Claude account or an API key
 login-screen claude on   # gives Claude its pane
+webdevkit on             # starts the web app, now and after every restart
 ```
+
+`webdevkit on` shows the address to open, such as `https://10.0.0.20:5443`. Log in there with your name and password on the Pi. The browser warns about the certificate the first time, because the Pi made it itself: `webdevkit cert` shows how to trust it. `webdevkit off` turns the web app off again.
 
 New to tmux? `tmux-keys` shows the keys that matter.
 
@@ -72,7 +75,7 @@ Copy it to the Pi, and install it there:
 sudo apt install ./dotnet-linux-utils_*_arm64.deb
 ```
 
-Then run `webdevkit` on the Pi to start the web app and see its address. Log in with a user of the Pi. Only users that may use `sudo` can change settings.
+Then run `webdevkit on` on the Pi to start the web app and see its address. Log in with a user of the Pi. Only users that may use `sudo` can change settings.
 
 ## What is where
 
