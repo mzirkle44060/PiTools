@@ -1,0 +1,43 @@
+# Copies the folder "Wiki" to the wiki on GitHub. Edit the pages there and not on GitHub: this replaces what is on GitHub.
+name: Wiki
+
+on:
+  push:
+    branches: [main]
+    paths: ['Wiki/**', '.github/workflows/wiki.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: wiki
+
+jobs:
+  wiki:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Publish the pages
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          url="https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.wiki.git"
+          if ! git clone --depth 1 "$url" wiki; then
+            echo "::error::The wiki has no pages yet. Create the first one on GitHub, on the Wiki tab, and run this again."
+            exit 1
+          fi
+          git -C wiki rm -r --quiet .
+          mkdir -p wiki
+          cp -r Wiki/. wiki/
+          cd wiki
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nothing changed."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update from ${GITHUB_SHA::7}"
+          git push

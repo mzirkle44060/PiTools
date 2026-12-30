@@ -12,6 +12,8 @@ sudo apt update && sudo apt install pitools
 
 Then start the web app with `webdevkit on`, which also shows its address. New versions come with your system's other updates.
 
+The [wiki](https://github.com/mzirkle44060/PiTools/wiki) explains everything step by step.
+
 ## What it is
 
 Looks after Raspberry Pis that have no screen, keyboard or mouse. There are three ways in, and they work side by side:

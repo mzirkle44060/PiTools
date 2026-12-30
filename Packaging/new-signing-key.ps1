@@ -21,27 +21,29 @@ if (Test-Path $keyFile) { throw "There is a key already: $keyFile. With a new on
 
 # gpg reports what it does as errors, which PowerShell 5 would stop at.
 $ErrorActionPreference = 'Continue'
-& $gpg --list-secret-keys $address 2>&1 | Out-Null
-if ($LASTEXITCODE -ne 0) {
-    $folder = Join-Path ([IO.Path]::GetTempPath()) ([IO.Path]::GetRandomFileName())
-    New-Item -ItemType Directory $folder | Out-Null
-    Push-Location $folder
-    try {
-        # No password, because GitHub signs with it while nobody is there to enter one.
-        "%no-protection`nKey-Type: eddsa`nKey-Curve: ed25519`nKey-Usage: sign`nName-Real: PiTools`nName-Email: $address`nExpire-Date: 0`n%commit`n" |
-            Set-Content -Encoding ascii 'settings.txt'
-        & $gpg --batch --generate-key 'settings.txt'
-        $made = $LASTEXITCODE -eq 0
-    }
-    finally {
-        Pop-Location
-        Remove-Item -Recurse -Force $folder
-    }
-    if (-not $made) { Write-Error 'The key could not be made. See the errors above.'; exit 1 }
-}
 
-$key = & $gpg --batch --armor --export-secret-keys $address
-if ($LASTEXITCODE -ne 0 -or -not $key) { Write-Error 'The key could not be exported. See the errors above.'; exit 1 }
+# A keyring of its own, for this key only. In a new keyring in your own folder, gpg wants a helper program (keyboxd) that
+# Git for Windows doesn't have.
+$folder = Join-Path ([IO.Path]::GetTempPath()) ([IO.Path]::GetRandomFileName())
+New-Item -ItemType Directory $folder | Out-Null
+Push-Location $folder
+try {
+    # No password, because GitHub signs with it while nobody is there to enter one.
+    "%no-protection`nKey-Type: eddsa`nKey-Curve: ed25519`nKey-Usage: sign`nName-Real: PiTools`nName-Email: $address`nExpire-Date: 0`n%commit`n" |
+        Set-Content -Encoding ascii 'settings.txt'
+    & $gpg --homedir . --batch --generate-key 'settings.txt'
+    if ($LASTEXITCODE -eq 0) { $key = & $gpg --homedir . --batch --armor --export-secret-keys $address }
+}
+finally {
+    # gpg leaves its agent running, which would keep the folder in use.
+    $gpgconf = Join-Path (Split-Path $gpg) ([IO.Path]::GetFileName($gpg) -replace '^gpg', 'gpgconf')
+    if (Test-Path $gpgconf) { & $gpgconf --homedir . --kill gpg-agent 2>&1 | Out-Null }
+    Pop-Location
+    Start-Sleep -Milliseconds 500
+    Remove-Item -Recurse -Force $folder -ErrorAction SilentlyContinue
+}
+if (-not $key) { Write-Error 'The key could not be made. See the errors above.'; exit 1 }
+if (Test-Path $folder) { Write-Warning "Delete this folder, it contains the key too: $folder" }
 $key | Set-Content -Encoding ascii $keyFile
 
 Write-Host ''
