@@ -25,7 +25,7 @@ It checks the temperature, power, memory, processor, disks, drives, restarts and
 | `services` | Show them |
 | `services log <name>` | Show the end of a log. Part of the name is enough |
 | `services restart <name>` | Restart one, after asking |
-| `peek-logs '1 hour ago' 'error'` | Search the whole system log |
+| `peek-logs '1 hour ago' 'error'` | Search the whole system log. The [Logs](Logs) page is easier |
 
 Choose which ones are shown on the **Settings** page of the web app.
 

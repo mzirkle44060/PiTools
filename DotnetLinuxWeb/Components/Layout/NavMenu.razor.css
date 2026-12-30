@@ -25,6 +25,15 @@
     font-size: 1.1rem;
 }
 
+/* Its letters are wider, which would push the gear to the next line. */
+[data-theme=terminal] .navbar-brand {
+    font-size: 0.8rem;
+}
+
+.top-row .container-fluid {
+    flex-wrap: nowrap;
+}
+
 .top-row ::deep .gear {
     display: flex;
     align-items: center;
@@ -99,6 +108,10 @@
 
 .bi-history-nav-menu {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='white' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 16 16'%3E%3Cpath d='M2 2v12h12M4.500 10.500l3-3.500 2.500 2 3.500-5'/%3E%3C/svg%3E");
+}
+
+.bi-logs-nav-menu {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='white' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 16 16'%3E%3Cpath d='M2 3h1.500M6 3h8M2 6.400h1.500M6 6.400h6M2 9.800h1.500M6 9.800h8M2 13.200h1.500M6 13.200h4.500'/%3E%3C/svg%3E");
 }
 
 .bi-security-nav-menu {

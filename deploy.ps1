@@ -3,7 +3,8 @@
 Builds the package, copies it to a Linux machine over SSH and installs it there.
 
 .DESCRIPTION
-Uses your SSH key, and asks for your sudo password if the machine wants one.
+For trying out what you are working on, without a release. Uses your SSH key, and asks for your sudo password if the
+machine wants one. The next release replaces this test build, if it has the same version or a later one.
 Doesn't install FreeRADIUS. Any other missing dependency is installed.
 
 .PARAMETER Target
@@ -32,7 +33,7 @@ try {
         Write-Warning 'There are uncommitted changes. The commit shown by -v will not include them.'
     }
 
-    & ./package.ps1 -Runtime $runtime
+    & ./package.ps1 -Runtime $runtime -TestBuild
     $package = (Get-ChildItem "dist/*_$("$architecture".Trim()).deb" | Sort-Object LastWriteTime | Select-Object -Last 1).Name
 
     Write-Host "Installing on $Target..."
@@ -47,8 +48,9 @@ try {
     # A new system has no package lists yet, so apt can't find the dependencies without an update.
     # Carry on if the update fails: one broken source shouldn't block an install that doesn't need it.
     # --reinstall: apt otherwise skips a rebuilt package whose version has not changed.
+    # --allow-downgrades: a test build of a version that is released already counts as older.
     # -t: lets sudo ask for a password.
-    ssh -t $Target "$keep; sudo apt-get update; sudo apt-get install -y --reinstall --no-install-recommends ./$package && rm ./$package && wifi -v"
+    ssh -t $Target "$keep; sudo apt-get update; sudo apt-get install -y --reinstall --allow-downgrades --no-install-recommends ./$package && rm ./$package && wifi -v"
     if ($LASTEXITCODE -ne 0) { throw 'The installation failed. See the errors above.' }
 
     Write-Host "Deployed to $Target."

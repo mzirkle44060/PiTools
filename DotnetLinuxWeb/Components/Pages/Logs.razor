@@ -1,0 +1,590 @@
+@page "/logs"
+@attribute [Authorize(Roles = Roles.Admin)]
+@rendermode InteractiveServer
+@inherits HelperPage<LogRequest, LogReply>
+@using System.Net.Sockets
+@using System.Text.RegularExpressions
+@inject ILogControl Control
+@inject NavigationManager Navigation
+@inject ILogger<Logs> Log
+
+<AppTitle Page="Logs" />
+
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <h1 class="h2 mb-0 me-auto">@L["Logs"]</h1>
+    <button type="button" class="btn btn-sm btn-@(Live ? "primary" : "outline-primary") live" aria-pressed="@(Live ? "true" : "false")" @onclick="ToggleLive">
+        <span class="dot" aria-hidden="true"></span> @L[Live ? "Live" : "Watch live"]
+    </button>
+    <a class="btn btn-sm btn-outline-secondary" href="@filter.ToAddress("logs.txt")" download="@($"{Environment.MachineName}-log.txt")">@L["Download"]</a>
+</div>
+
+<ChangeResult Message="@Message" Failed="Failed" Busy="@Busy" />
+
+<form class="filters mb-3" @onsubmit="SearchNow" role="search">
+    <div class="search">
+        <input type="search" class="form-control" aria-label="@L["Search the messages"]" placeholder="@L["Search the messages"]" title="@L["Between slashes, it is a regular expression, such as /error|fail/"]"
+               maxlength="500" autocomplete="off" spellcheck="false" autocapitalize="none" value="@text" @oninput='e => Typed($"{e.Value}")' />
+    </div>
+    <select class="form-select" aria-label="@L["Time"]" value="@filter.Time" @onchange='e => ChooseTime($"{e.Value}")'>
+        @foreach (var (name, title, _) in LogFilter.Times)
+        {
+            @if (name != LogFilter.LastRun || keeping is null or { Kept: true } || filter.Time == name)
+            {
+                <option value="@name">@L[title]</option>
+            }
+        }
+        <option value="@LogFilter.Custom">@L["From and to..."]</option>
+    </select>
+    <select class="form-select" aria-label="@L["Program"]" value="@filter.Program" @onchange="@(e => Go(filter with { Program = $"{e.Value}", Unit = "" }))">
+        <option value="">@L["All programs"]</option>
+        @foreach (var program in Programs)
+        {
+            <option value="@program.Name">@program.Name (@program.Count.ToString("N0", Numbers))</option>
+        }
+    </select>
+    <select class="form-select" aria-label="@L["Show"]" value="@(filter.Grouped ? "groups" : "lines")" @onchange="@(e => Go(filter with { Grouped = $"{e.Value}" == "groups", Order = $"{e.Value}" == "groups" ? LogOrder.Count : LogOrder.Newest }))">
+        <option value="lines">@L["Every message"]</option>
+        <option value="groups">@L["Group similar ones"]</option>
+    </select>
+    <select class="form-select d-md-none" aria-label="@L["Sort by"]" value="@filter.Order" @onchange="@(e => Go(filter with { Order = Enum.Parse<LogOrder>($"{e.Value}") }))">
+        @if (filter.Grouped)
+        {
+            <option value="@LogOrder.Count">@L["Most frequent first"]</option>
+        }
+        <option value="@LogOrder.Newest">@L["Newest first"]</option>
+        <option value="@LogOrder.Oldest">@L["Oldest first"]</option>
+        <option value="@LogOrder.Kind">@L["Worst first"]</option>
+        <option value="@LogOrder.Program">@L["By program"]</option>
+    </select>
+</form>
+
+@if (filter.Time == LogFilter.Custom || choosing)
+{
+    <form class="d-flex flex-wrap align-items-end gap-2 mb-3" @onsubmit="ApplyTimes">
+        <div><label class="form-label small mb-1" for="from">@L["Starting at"]</label><input id="from" type="datetime-local" step="1" class="form-control form-control-sm" @bind="customFrom" @bind:format="yyyy-MM-ddTHH:mm:ss" /></div>
+        <div><label class="form-label small mb-1" for="to">@L["Ending at"]</label><input id="to" type="datetime-local" step="1" class="form-control form-control-sm" @bind="customTo" @bind:format="yyyy-MM-ddTHH:mm:ss" /></div>
+        <button type="submit" class="btn btn-primary btn-sm">@L["Show"]</button>
+    </form>
+}
+
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    @foreach (var kind in Enum.GetValues<LogKind>())
+    {
+        bool on = filter.Kinds.Contains(kind);
+        <button type="button" class="kind @Css(kind) @(on ? "on" : "")" aria-pressed="@(on ? "true" : "false")" @onclick="() => Toggle(kind)">
+            @L[Names[(int)kind]] <span class="count">@(result is null ? "–" : (result.Kinds[(int)kind] + liveKinds[(int)kind]).ToString("N0", Numbers))</span>
+        </button>
+    }
+    @if (filter.Unit != "")
+    {
+        <span class="chosen">@L.F($"About {filter.Unit}")<button type="button" aria-label="@L.F($"Stop filtering by {filter.Unit}")" @onclick="@(() => Go(filter with { Unit = "" }))">×</button></span>
+    }
+    @foreach (string hidden in filter.Hidden)
+    {
+        <span class="chosen">@L.F($"Without {hidden}")<button type="button" aria-label="@L.F($"Show {hidden} again")" @onclick="@(() => Go(filter with { Hidden = filter.Hidden.Where(h => h != hidden).ToList() }))">×</button></span>
+    }
+    @if (filter.Narrowed)
+    {
+        <button type="button" class="btn btn-link btn-sm p-0 ms-1" @onclick="Reset">@L["Remove all filters"]</button>
+    }
+</div>
+
+@if (result is null)
+{
+    <p class="text-secondary">@L[loaded ? "The log couldn't be read." : "Reading the log..."]</p>
+}
+else
+{
+    @if (result.Bars.Count > 1 && !Live)
+    {
+        <div class="bars-frame mb-3">
+            <div class="bars" role="group" aria-label="@L["How much was logged when. Choose a bar to see only that time"]">
+                @foreach (var bar in result.Bars)
+                {
+                    int all = bar.Errors + bar.Warnings + bar.Others;
+                    <button type="button" class="bar" disabled="@(all == 0)" title="@Describe(bar)" aria-label="@Describe(bar)" @onclick="() => Zoom(bar)">
+                        @if (all > 0)
+                        {
+                            <span class="stack" style="@Height(all)">
+                                @if (bar.Others > 0) { <span class="others" style="@Share(bar.Others)"></span> }
+                                @if (bar.Warnings > 0) { <span class="warnings" style="@Share(bar.Warnings)"></span> }
+                                @if (bar.Errors > 0) { <span class="errors" style="@Share(bar.Errors)"></span> }
+                            </span>
+                        }
+                    </button>
+                }
+            </div>
+            <div class="d-flex justify-content-between small text-secondary" aria-hidden="true">
+                <span>@L.Date(result.Bars[0].From, "MMM d, HH:mm")</span>
+                <span>@L.Date(result.Bars[^1].From.AddSeconds(result.BarSeconds), "MMM d, HH:mm")</span>
+            </div>
+        </div>
+    }
+
+    <p class="small text-secondary mb-2" role="status">
+        @if (Live)
+        {
+            @L[liveWorks ? "New messages show up here as they come." : "Connecting to the log..."]
+        }
+        else if (Shown < result.Total)
+        {
+            @L.F($"The first {Shown:N0} of {result.Total:N0}")
+        }
+        else
+        {
+            @L.F($"{result.Total:N0} found")
+        }
+        @if (reading && !Live)
+        {
+            <span class="ms-2">@L["Searching..."]</span>
+        }
+        @if (result.StoppedAt is { } stopped && !Live)
+        {
+            <span class="ms-2">@(filter.Order == LogOrder.Oldest
+                ? L.F($"That was too much to read all of it, so this ends at {L.Date(stopped, "MMM d, HH:mm")}.")
+                : L.F($"That was too much to read all of it, so this only goes back to {L.Date(stopped, "MMM d, HH:mm")}."))</span>
+        }
+    </p>
+
+    @if (Shown == 0 && !Live)
+    {
+        <p class="alert alert-secondary">@L[filter.Narrowed ? "Nothing in this time fits all of the filters." : "Nothing was logged in this time."]</p>
+    }
+    else if (Shown > 0)
+    {
+        <table class="log @(reading && !Live ? "old" : "")">
+            <thead>
+                <tr>
+                    @if (filter.Grouped)
+                    {
+                        <th class="number" aria-sort="@Sorted(LogOrder.Count)"><button type="button" @onclick="() => Sort(LogOrder.Count)">@L["Count"] @Arrow(LogOrder.Count)</button></th>
+                    }
+                    <th class="time" aria-sort="@(filter.Order == LogOrder.Newest ? "descending" : filter.Order == LogOrder.Oldest ? "ascending" : null)"><button type="button" @onclick="() => Sort(filter.Order == LogOrder.Newest ? LogOrder.Oldest : LogOrder.Newest)">@L[filter.Grouped ? "Last" : "Time"] @(filter.Order == LogOrder.Oldest ? Arrow(LogOrder.Oldest) : Arrow(LogOrder.Newest))</button></th>
+                    <th class="level" aria-sort="@Sorted(LogOrder.Kind)"><button type="button" @onclick="() => Sort(LogOrder.Kind)">@L["Level"] @Arrow(LogOrder.Kind)</button></th>
+                    <th class="program" aria-sort="@Sorted(LogOrder.Program)"><button type="button" @onclick="() => Sort(LogOrder.Program)">@L["Program"] @Arrow(LogOrder.Program)</button></th>
+                    <th>@L["Message"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var (entry, group) in Rows)
+                {
+                    bool open = opened == entry.Cursor;
+                    <tr @key="entry.Cursor" class="@Css(entry.Kind) @(open ? "open" : "")" @onclick="() => OpenAsync(entry)">
+                        @if (group is not null)
+                        {
+                            <td class="number">@group.Count.ToString("N0", Numbers)<span class="d-md-none">×</span></td>
+                        }
+                        <td class="time"><time datetime="@entry.Time.ToString("o")" title="@entry.Time.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss.fff", Numbers)">@L.Date(entry.Time, "MMM d, HH:mm:ss")</time></td>
+                        <td class="level"><span class="badge-kind">@L[Names[(int)entry.Kind]]</span></td>
+                        <td class="program">@entry.Program</td>
+                        <td class="message"><button type="button" aria-expanded="@(open ? "true" : "false")" @onclick:stopPropagation="true" @onclick="() => OpenAsync(entry)">@if (entry.Message == "") { @L["(empty)"] } else { @Marked(entry.Message) }</button></td>
+                    </tr>
+                    if (open)
+                    {
+                        <tr class="details" @key="@($"{entry.Cursor} details")">
+                            <td colspan="@(group is null ? 4 : 5)">
+                                <pre class="full" tabindex="0">@Marked(entry.Message)</pre>
+                                @if (group is { Count: > 1 })
+                                {
+                                    <p class="small mb-2">@L.F($"{group.Count:N0} similar ones since {L.Date(group.First, "MMM d, HH:mm:ss")}. This is the newest of them.")</p>
+                                }
+                                <div class="d-flex flex-wrap gap-2 mb-2">
+                                    <button type="button" class="btn btn-outline-primary btn-sm" @onclick="@(() => Go(filter with { Program = entry.Program, Unit = "" }))">@L.F($"Only {entry.Program}")</button>
+                                    <button type="button" class="btn btn-outline-primary btn-sm" @onclick="@(() => Go(filter with { Program = "", Hidden = [.. filter.Hidden, entry.Program] }))">@L.F($"Hide {entry.Program}")</button>
+                                    @if (entry.Unit is { } unit && unit.EndsWith(".service"))
+                                    {
+                                        string service = unit[..^".service".Length];
+                                        <button type="button" class="btn btn-outline-primary btn-sm" @onclick="@(() => Go(filter with { Unit = service, Program = "" }))">@L.F($"All about {service}")</button>
+                                    }
+                                    <button type="button" class="btn btn-outline-primary btn-sm" @onclick="@(() => Go(new LogFilter(LogFilter.Custom, entry.Time.AddMinutes(-1), entry.Time.AddMinutes(1))))">@L["What else happened then"]</button>
+                                </div>
+                                @if (details is not null)
+                                {
+                                    <details><summary class="small">@L["Everything the log knows about it"]</summary>
+                                        <dl class="fields">
+                                            @foreach (var (name, value) in details)
+                                            {
+                                                <dt>@name</dt><dd>@value</dd>
+                                            }
+                                        </dl>
+                                    </details>
+                                }
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+        @if (!Live && Shown < result.Total && limit < MostShown)
+        {
+            <button type="button" class="btn btn-outline-primary my-3" disabled="@reading" @onclick="ShowMore">@L["Show more"]</button>
+        }
+        else if (!Live && Shown < result.Total)
+        {
+            <p class="small text-secondary my-3">@L["That is all that fits here. Filter it, or download the log."]</p>
+        }
+    }
+}
+
+@if (keeping is { CanChange: true })
+{
+    <section class="card mt-4">
+        <div class="card-body">
+            <div class="form-check form-switch">
+                <input id="keep" type="checkbox" role="switch" class="form-check-input" checked="@keeping.Kept" disabled="@(Busy is not null)" @key="Changes" @onchange="KeepAsync" />
+                <label for="keep" class="form-check-label">@L["Keep the log after a restart"]</label>
+            </div>
+            <p class="form-text mb-0">@L.F($"Otherwise, it is only in memory. After a crash, you then can't see what happened before it. It takes up to {LogStorage.MaxMegabytes} MB, and wears an SD card a little.")</p>
+        </div>
+    </section>
+}
+
+@code {
+    private const int Step = 200, MostShown = 2000, MostLive = 500;
+
+    private static readonly string[] Names = ["Error", "Warning", "Info", "Debug"];
+    private static readonly System.Globalization.CultureInfo Numbers = System.Globalization.CultureInfo.InvariantCulture;
+
+    private LogFilter filter = new();
+    private LogResult? result;
+    private LogKeeping? keeping;
+    private IReadOnlyList<KeyValuePair<string, string>>? details;
+    private string text = "";
+    private string? opened, shownAddress;
+    private DateTime? customFrom, customTo;
+    private bool choosing, loaded, reading;
+    private int limit = Step;
+    // Each new search stops the one before it.
+    private CancellationTokenSource? search;
+    private Regex? marks;
+
+    private CancellationTokenSource? live;
+    private bool liveWorks;
+    private readonly LinkedList<LogEntry> liveEntries = [];
+    private readonly int[] liveKinds = new int[4];
+
+    private bool Live => live is not null;
+    private int Shown => Live ? liveEntries.Count : filter.Grouped ? result!.Groups.Count : result!.Entries.Count;
+
+    private IEnumerable<(LogEntry, LogGroup?)> Rows => Live ? liveEntries.Select(e => (e, (LogGroup?)null))
+        : filter.Grouped ? result!.Groups.Select(g => (g.Last, (LogGroup?)g)) : result!.Entries.Select(e => (e, (LogGroup?)null));
+
+    // The chosen one stays in the list, also if there is nothing from it in this time.
+    private IEnumerable<LogProgram> Programs => (result?.Programs ?? []) is var programs && (filter.Program == "" || programs.Any(p => p.Name == filter.Program))
+        ? programs : programs.Prepend(new LogProgram(filter.Program, 0));
+
+    protected override LogReply Unavailable => new(false, "This machine can't read its log right now.");
+
+    protected override void OnInitialized()
+    {
+        TakeAddress();
+        if (!RendererInfo.IsInteractive)
+            return;
+        Navigation.LocationChanged += AddressChanged;
+        Closed.Register(() => Navigation.LocationChanged -= AddressChanged);
+    }
+
+    private void AddressChanged(object? sender, LocationChangedEventArgs e) => _ = InvokeAsync(ReadAgainAsync);
+
+    private async Task ReadAgainAsync()
+    {
+        // It also changes when somebody goes to another page.
+        if (Address == shownAddress || Closed.IsCancellationRequested || !Navigation.ToBaseRelativePath(Navigation.Uri).StartsWith("logs", StringComparison.OrdinalIgnoreCase))
+            return;
+        TakeAddress();
+        StateHasChanged();
+        if (Live)
+            StartLive();
+        await LoadAsync();
+        StateHasChanged();
+    }
+
+    private string Address => Navigation.ToAbsoluteUri(Navigation.Uri).Query;
+
+    private void TakeAddress()
+    {
+        shownAddress = Address;
+        filter = LogFilter.Parse(shownAddress);
+        text = filter.Text;
+        choosing = false;
+        (customFrom, customTo) = (filter.From?.LocalDateTime, filter.To?.LocalDateTime);
+        limit = Step;
+        opened = null;
+        marks = MakeMarks();
+    }
+
+    protected override async Task LoadAsync()
+    {
+        search?.Cancel();
+        var mine = search = CancellationTokenSource.CreateLinkedTokenSource(Closed);
+        reading = true;
+        LogReply reply;
+        try
+        {
+            string ticket = (await Login).User.FindFirst(Roles.TicketClaim)?.Value ?? "";
+            reply = await Control.AskAsync(new LogRequest(ticket, LogAction.Read, filter.ToQuery(limit)), mine.Token);
+        }
+        catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException)
+        {
+            if (mine.IsCancellationRequested)
+                return;
+            Log.LogError(ex, "The log helper can't be reached");
+            reply = Unavailable;
+        }
+        finally
+        {
+            if (search == mine)
+                reading = false;
+        }
+        if (search != mine)
+            return;
+        loaded = true;
+        result = reply.Result;
+        keeping = reply.Keeping ?? keeping;
+        Array.Clear(liveKinds);
+        // What came before, in front of which the new ones go. Some are in both.
+        if (Live && result is not null)
+            foreach (var entry in result.Entries.Take(50).Where(e => liveEntries.All(l => l.Cursor != e.Cursor)))
+                liveEntries.AddLast(entry);
+        if (!reply.Done)
+            Show(reply.Problem!, failed: true);
+        else if (Busy is null)
+            ClearMessage();
+    }
+
+    protected override Task<LogReply> SendAsync(LogRequest request, CancellationToken cancellationToken) => Control.AskAsync(request, cancellationToken);
+
+    private void Go(LogFilter next)
+    {
+        // The address is this page's memory. Setting it calls OnParametersSetAsync.
+        string address = next.ToAddress("logs");
+        Navigation.NavigateTo(address);
+    }
+
+    private async Task Typed(string value)
+    {
+        text = value;
+        await Task.Delay(400);
+        // Something else was typed since.
+        if (text == value && value.Trim() != filter.Text && !Closed.IsCancellationRequested)
+            Navigation.NavigateTo((filter with { Text = value.Trim() }).ToAddress("logs"), replace: true);
+    }
+
+    private void SearchNow()
+    {
+        if (text.Trim() != filter.Text)
+            Go(filter with { Text = text.Trim() });
+    }
+
+    private void ChooseTime(string time)
+    {
+        if (time != LogFilter.Custom)
+        {
+            Go(filter with { Time = time, From = null, To = null });
+            return;
+        }
+        choosing = true;
+        customFrom ??= (result?.Bars.FirstOrDefault()?.From ?? DateTimeOffset.Now.AddDays(-1)).LocalDateTime;
+        customTo ??= DateTime.Now;
+    }
+
+    private void ApplyTimes()
+    {
+        if (customFrom > customTo)
+            (customFrom, customTo) = (customTo, customFrom);
+        if ((customFrom ?? customTo) is not null)
+            Go(filter with { Time = LogFilter.Custom, From = Moment(customFrom), To = Moment(customTo) });
+    }
+
+    private static DateTimeOffset? Moment(DateTime? local) => local is { } time ? new DateTimeOffset(DateTime.SpecifyKind(time, DateTimeKind.Local)) : null;
+
+    private void Zoom(LogBar bar) => Go(filter with { Time = LogFilter.Custom, From = bar.From, To = bar.From.AddSeconds(result!.BarSeconds - 1) });
+
+    private void Toggle(LogKind kind) =>
+        Go(filter with { Kinds = filter.Kinds.Contains(kind) ? filter.Kinds.Where(k => k != kind).ToList() : [.. filter.Kinds.Append(kind).Order()] });
+
+    private void Sort(LogOrder order) => Go(filter with { Order = order });
+
+    private void Reset() => Go(new LogFilter(filter.Time, filter.From, filter.To) { Order = filter.Order, Grouped = filter.Grouped });
+
+    private Task ShowMore()
+    {
+        limit = Math.Min(limit + (limit < 1000 ? Step : 500), MostShown);
+        return LoadAsync();
+    }
+
+    private async Task OpenAsync(LogEntry entry)
+    {
+        details = null;
+        opened = opened == entry.Cursor ? null : entry.Cursor;
+        if (opened is null)
+            return;
+        string ticket = (await Login).User.FindFirst(Roles.TicketClaim)?.Value ?? "";
+        try
+        {
+            var reply = await Control.AskAsync(new LogRequest(ticket, LogAction.Details, Cursor: entry.Cursor), Closed);
+            if (opened == entry.Cursor)
+                details = reply.Details;
+        }
+        catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException)
+        {
+            // The message itself is there, which is what matters.
+        }
+    }
+
+    private async Task KeepAsync(ChangeEventArgs e)
+    {
+        bool keep = e.Value is true;
+        await ChangeAsync("Changing where the log is kept", keep ? "From now on, the log is still there after a restart." : "The log is only kept in memory now.",
+            ticket => new LogRequest(ticket, keep ? LogAction.Keep : LogAction.DoNotKeep));
+    }
+
+    private async Task ToggleLive()
+    {
+        if (Live)
+        {
+            StopLive();
+            await LoadAsync();
+        }
+        // Live is always the newest of now, one by one.
+        else if (filter.Grouped || filter.Order != LogOrder.Newest || filter.Time is LogFilter.Custom or LogFilter.LastRun)
+        {
+            StartLive();
+            Go(filter with { Grouped = false, Order = LogOrder.Newest, Time = LogFilter.Usual, From = null, To = null });
+        }
+        else
+        {
+            StartLive();
+            await LoadAsync();
+        }
+    }
+
+    private void StopLive()
+    {
+        live?.Cancel();
+        live = null;
+        liveWorks = false;
+        liveEntries.Clear();
+        Array.Clear(liveKinds);
+    }
+
+    private void StartLive()
+    {
+        StopLive();
+        opened = null;
+        live = CancellationTokenSource.CreateLinkedTokenSource(Closed);
+        _ = FollowAsync(live);
+    }
+
+    private async Task FollowAsync(CancellationTokenSource mine)
+    {
+        string ticket = (await Login).User.FindFirst(Roles.TicketClaim)?.Value ?? "";
+        while (!mine.IsCancellationRequested)
+        {
+            try
+            {
+                var query = LogFilter.Parse(Address).ToQuery(Step) with { Order = LogOrder.Newest, Grouped = false };
+                var last = DateTime.UtcNow;
+                bool drawing = false;
+                await foreach (var reply in Control.FollowAsync(new LogRequest(ticket, LogAction.Follow, query), mine.Token))
+                {
+                    if (mine != live)
+                        return;
+                    if (!reply.Done)
+                    {
+                        StopLive();
+                        Show(reply.Problem!, failed: true);
+                        StateHasChanged();
+                        return;
+                    }
+                    liveWorks = true;
+                    if (reply.Entry is { } entry)
+                    {
+                        liveEntries.AddFirst(entry);
+                        liveKinds[(int)entry.Kind]++;
+                        if (liveEntries.Count > MostLive)
+                            liveEntries.RemoveLast();
+                    }
+                    // Not for each of hundreds that come at once.
+                    if (drawing)
+                        continue;
+                    drawing = true;
+                    _ = Task.Delay(300, mine.Token).ContinueWith(_ => InvokeAsync(() =>
+                    {
+                        drawing = false;
+                        StateHasChanged();
+                    }), TaskContinuationOptions.OnlyOnRanToCompletion);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException)
+            {
+                if (mine.IsCancellationRequested || mine != live)
+                    return;
+                Log.LogWarning(ex, "Following the log stopped");
+            }
+            // The helper ends after a while, or was updated.
+            liveWorks = false;
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2), mine.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+        }
+    }
+
+    private Regex? MakeMarks()
+    {
+        if (new LogQuery(Text: filter.Text).Expression is not { } expression)
+            return null;
+        try
+        {
+            return new Regex(expression, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(50));
+        }
+        catch (ArgumentException)
+        {
+            // The log has its own kind of expressions, which can do a little more.
+            return null;
+        }
+    }
+
+    /// <summary>The message, with what was searched for marked in it.</summary>
+    private RenderFragment Marked(string message) => builder =>
+    {
+        int done = 0;
+        try
+        {
+            for (var match = marks?.Match(message); match is { Success: true } && done < message.Length; match = match.NextMatch())
+            {
+                if (match.Length == 0)
+                    continue;
+                builder.AddContent(0, message[done..match.Index]);
+                builder.OpenElement(1, "mark");
+                builder.AddContent(2, match.Value);
+                builder.CloseElement();
+                done = match.Index + match.Length;
+            }
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            // Too complicated to mark. It was found all the same.
+        }
+        builder.AddContent(3, message[done..]);
+    };
+
+    private string Describe(LogBar bar) =>
+        L.F($"{L.Date(bar.From, "MMM d, HH:mm:ss")}: {bar.Errors:N0} errors, {bar.Warnings:N0} warnings, {bar.Others:N0} others");
+
+    // The square root keeps small ones visible next to a very large one.
+    private string Height(int all) => FormattableString.Invariant($"height:{Math.Max(4, 100 * Math.Sqrt(all / (double)result!.Bars.Max(b => b.Errors + b.Warnings + b.Others))):0.#}%");
+
+    private static string Share(int part) => FormattableString.Invariant($"flex:{part} 0 2px");
+
+    private static string Css(LogKind kind) => kind switch { LogKind.Error => "error", LogKind.Warning => "warning", LogKind.Info => "info", _ => "debug" };
+
+    private string? Sorted(LogOrder order) => filter.Order != order ? null : order == LogOrder.Count ? "descending" : "ascending";
+
+    private MarkupString Arrow(LogOrder order) => new(filter.Order == order ? $"<span aria-hidden=\"true\">{(order is LogOrder.Newest or LogOrder.Count ? "▼" : "▲")}</span>" : "");
+}

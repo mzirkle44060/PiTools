@@ -8,6 +8,7 @@
 
 **Watch**
 - [Health and history](Health-and-history)
+- [Logs](Logs)
 - [All my Pis](All-my-Pis)
 - [Alerts](Alerts)
 

@@ -1,6 +1,9 @@
 ## Start with `health`
 It names the problem in most cases, and says what to do next.
 
+## The Pi restarted by itself
+On the [Logs](Logs) page, turn on **Keep the log after a restart**. The next time it happens, choose **Before the last restart** there, and look at the last messages.
+
 ## I can't reach the Pi after a change
 Wait 2 minutes. Changes to the network, Wi-Fi, firewall and SSH undo themselves if you don't confirm them.
 

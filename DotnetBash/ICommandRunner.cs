@@ -15,4 +15,11 @@ public interface ICommandRunner
         IEnumerable<string> arguments,
         TimeSpan? timeout = null,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Runs a program and passes on each line of its output at once, for output that is too long to keep or never ends.
+    /// Canceling stops the program. The result has no output, only errors.
+    /// </summary>
+    Task<CommandResult> ReadLinesAsync(
+        string fileName, IEnumerable<string> arguments, Action<string> read, CancellationToken cancellationToken);
 }

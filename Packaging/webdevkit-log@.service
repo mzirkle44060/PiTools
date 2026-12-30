@@ -1,0 +1,21 @@
+# Handles one request as root: checks the admin's login, searches the system log or follows it, and ends.
+[Unit]
+Description=WebDevKit system log
+CollectMode=inactive-or-failed
+
+[Service]
+ExecStart=/opt/dotnet-linux-utils/DotnetLinuxUtils answer-log
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+# Also counts for what systemd says about it. Otherwise, each look at the log would add lines to it.
+LogLevelMax=warning
+# The web app connects again if somebody follows the log for longer.
+RuntimeMaxSec=1h
+StateDirectory=dotnet-linux-utils
+StateDirectoryMode=0700
+ProtectHome=yes
+ProtectSystem=strict
+# For the switch that keeps the log after a restart.
+ReadWritePaths=/etc/systemd
+PrivateTmp=yes

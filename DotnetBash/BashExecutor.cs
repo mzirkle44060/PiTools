@@ -27,16 +27,8 @@ public sealed class BashExecutor : ICommandRunner
         CancellationToken cancellationToken = default,
         string? standardInput = null)
     {
-        var startInfo = new ProcessStartInfo(fileName, arguments)
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            RedirectStandardInput = standardInput is not null,
-            UseShellExecute = false,
-            CreateNoWindow = true
-        };
-        // Programs translate their output, which would break reading it.
-        startInfo.Environment["LC_ALL"] = "C.UTF-8";
+        var startInfo = StartInfo(fileName, arguments);
+        startInfo.RedirectStandardInput = standardInput is not null;
         if (standardInput is not null)
             startInfo.StandardInputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 
@@ -85,6 +77,56 @@ public sealed class BashExecutor : ICommandRunner
         CancellationToken cancellationToken = default) =>
         // A script in source code built on Windows has CRLF line endings, which bash rejects.
         RunAsync("bash", ["-c", script.Replace("\r\n", "\n"), "bash", .. arguments], timeout, cancellationToken);
+
+    public async Task<CommandResult> ReadLinesAsync(
+        string fileName, IEnumerable<string> arguments, Action<string> read, CancellationToken cancellationToken)
+    {
+        using var process = new Process { StartInfo = StartInfo(fileName, arguments) };
+        try
+        {
+            process.Start();
+        }
+        catch (Win32Exception ex)
+        {
+            return new CommandResult(NotStartedExitCode, string.Empty, ex.Message);
+        }
+
+        var error = new StringBuilder();
+        try
+        {
+            var errors = ReadAsync(process.StandardError, error, cancellationToken);
+            // Larger pieces than usual, for output of many thousands of lines.
+            using var output = new StreamReader(process.StandardOutput.BaseStream, Encoding.UTF8, false, 128 * 1024);
+            while (await output.ReadLineAsync(cancellationToken) is string line)
+            {
+                read(line);
+                // Lines that are there already don't give it a chance to notice this.
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+            await errors;
+            await process.WaitForExitAsync(cancellationToken);
+        }
+        catch
+        {
+            TryKill(process);
+            throw;
+        }
+        return new CommandResult(process.ExitCode, string.Empty, error.ToString());
+    }
+
+    private static ProcessStartInfo StartInfo(string fileName, IEnumerable<string> arguments)
+    {
+        var startInfo = new ProcessStartInfo(fileName, arguments)
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        // Programs translate their output, which would break reading it.
+        startInfo.Environment["LC_ALL"] = "C.UTF-8";
+        return startInfo;
+    }
 
     private static async Task ReadAsync(StreamReader reader, StringBuilder target, CancellationToken token)
     {

@@ -88,6 +88,8 @@ byte[] data = TarGz(tar =>
     AddScript(tar, "usr/lib/systemd/system/webdevkit.service", "webdevkit.service", Mode644);
     AddScript(tar, "usr/lib/systemd/system/webdevkit-login.socket", "webdevkit-login.socket", Mode644);
     AddScript(tar, "usr/lib/systemd/system/webdevkit-login@.service", "webdevkit-login@.service", Mode644);
+    AddScript(tar, "usr/lib/systemd/system/webdevkit-log.socket", "webdevkit-log.socket", Mode644);
+    AddScript(tar, "usr/lib/systemd/system/webdevkit-log@.service", "webdevkit-log@.service", Mode644);
     AddScript(tar, "usr/lib/systemd/system/webdevkit-service.socket", "webdevkit-service.socket", Mode644);
     AddScript(tar, "usr/lib/systemd/system/webdevkit-service@.service", "webdevkit-service@.service", Mode644);
     AddScript(tar, "usr/lib/systemd/system/webdevkit-network.socket", "webdevkit-network.socket", Mode644);

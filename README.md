@@ -61,7 +61,7 @@ New to tmux? `tmux-keys` shows the keys that matter.
 | System updates | `updates` | Updates |
 | Firewall, SSH keys and blocking of attackers | `security` | Security |
 | Remote access with Tailscale | `remote` | Remote access |
-| Services and their logs | `services`, `peek-logs` | Settings |
+| Services and the system log | `services`, `peek-logs` | Health, Logs |
 | The screen at SSH login | `login-screen`, `tmux-keys` | |
 | Claude on the Pi | `claude-pi` | |
 
@@ -72,11 +72,13 @@ New to tmux? `tmux-keys` shows the keys that matter.
 - To build it: Windows with the .NET 10 SDK, and PowerShell. The Pi doesn't need .NET.
 
 ## Build it yourself
-Build the package and install it on a Pi over SSH, from Windows:
+Build what is in this folder and install it on a Pi over SSH, from Windows, to try it out:
 
 ```powershell
 .\deploy.ps1 user@raspberrypi
 ```
+
+It counts as a test build of the version in `Directory.Build.props`. The release of that version replaces it with the next updates.
 
 Or build only the package, which ends up in `dist`:
 
@@ -93,8 +95,8 @@ sudo apt install ./pitools_*_arm64.deb
 To publish a release, raise the version in `Directory.Build.props`, commit and push that, and then push a tag with the same version. GitHub builds, signs and publishes it:
 
 ```powershell
-git tag v1.27.0
-git push origin v1.27.0
+git tag v1.28.0
+git push origin v1.28.0
 ```
 
 ## What is where

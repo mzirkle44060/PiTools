@@ -32,6 +32,7 @@ The connection is encrypted, but the Pi made the certificate itself, so your bro
 | Page | What it is for |
 |---|---|
 | [Health, History](Health-and-history) | How the Pi is doing now, and how it did over the last 90 days |
+| [Logs](Logs) | Search everything that the Pi and its programs wrote down |
 | [All my Pis](All-my-Pis) | Several Pis at a glance |
 | [GPIO pins](GPIO-pins) | What each pin does, and I2C, SPI and more |
 | [Network, Wi-Fi](Network-and-Wi-Fi) | Addresses and Wi-Fi networks |

@@ -1,4 +1,5 @@
 using System.Net.Sockets;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 
@@ -33,6 +34,22 @@ internal static class HelperSocket
         string? reply = await reader.ReadLineAsync(stop.Token);
         return (string.IsNullOrEmpty(reply) ? null : JsonSerializer.Deserialize<TReply>(reply))
             ?? throw new IOException("The helper didn't answer.");
+    }
+
+    /// <summary>For the program without rights, if the helper goes on answering. Ends when the helper does.</summary>
+    public static async IAsyncEnumerable<TReply> AskForManyAsync<TRequest, TReply>(
+        string socketPath, TRequest request, [EnumeratorCancellation] CancellationToken cancellationToken)
+        where TReply : class
+    {
+        using var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+        await socket.ConnectAsync(new UnixDomainSocketEndPoint(socketPath), cancellationToken);
+        await using var stream = new NetworkStream(socket);
+        await stream.WriteAsync(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(request) + "\n"), cancellationToken);
+
+        using var reader = new StreamReader(stream, Encoding.UTF8);
+        while (await reader.ReadLineAsync(cancellationToken) is string line)
+            if (JsonSerializer.Deserialize<TReply>(line) is { } reply)
+                yield return reply;
     }
 
     /// <summary>For the helper. Returns null if the request makes no sense.</summary>

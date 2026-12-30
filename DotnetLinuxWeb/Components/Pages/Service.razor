@@ -50,6 +50,7 @@ else if (status is not null)
         <div class="d-flex gap-2 mb-3">
             <button type="button" class="btn btn-outline-danger btn-sm" @onclick="AskToConfirm">@L["Restart..."]</button>
             <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="LoadAsync">@L["Refresh the log"]</button>
+            <a class="btn btn-outline-secondary btn-sm" href="logs?unit=@Uri.EscapeDataString(Name)">@L["Search the log"]</a>
         </div>
     }
 

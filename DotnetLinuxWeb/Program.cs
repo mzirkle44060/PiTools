@@ -58,6 +58,7 @@ if (builder.Environment.IsDevelopment() && !OperatingSystem.IsLinux())
     builder.Services.AddSingleton<IAccountChecker, DevelopmentAccountChecker>();
     builder.Services.AddSingleton<IMachineReader, SampleMachineReader>();
     builder.Services.AddSingleton<IServiceControl, SampleServiceControl>();
+    builder.Services.AddSingleton<ILogControl, SampleLogControl>();
     builder.Services.AddSingleton<INetworkControl, SampleNetworkControl>();
     builder.Services.AddSingleton<IBackupControl, SampleBackupControl>();
     builder.Services.AddSingleton(SampleHistory.Make());
@@ -68,6 +69,7 @@ else
     builder.Services.AddSingleton<ICommandRunner, BashExecutor>();
     builder.Services.AddSingleton<IMachineReader, SystemMachineReader>();
     builder.Services.AddSingleton<IServiceControl, SystemServiceControl>();
+    builder.Services.AddSingleton<ILogControl, SystemLogControl>();
     builder.Services.AddSingleton<INetworkControl, SystemNetworkControl>();
     builder.Services.AddSingleton<IBackupControl, SystemBackupControl>();
     builder.Services.AddSingleton(new HistoryStore(stateFolder is null
@@ -139,6 +141,27 @@ app.MapGet("/history.csv", IResult (HistoryStore history, int? days) =>
     return TypedResults.Text(string.Join("\r\n",
         lines.Prepend("Time,Temperature (C),Processor (%),Memory (%),Input voltage (V),Disk (%),Fan (rpm),Received (B/s),Sent (B/s)")), "text/csv");
 });
+
+// What the Logs page shows, as a text file.
+app.MapGet("/logs.txt", async Task<IResult> (HttpContext context, ILogControl logs) =>
+{
+    var query = LogFilter.Parse($"{context.Request.QueryString}").ToQuery(LogQuery.MaxLimit);
+    string ticket = context.User.FindFirst(Roles.TicketClaim)?.Value ?? "";
+    LogReply reply;
+    try
+    {
+        reply = await logs.AskAsync(new LogRequest(ticket, LogAction.Read, query), context.RequestAborted);
+    }
+    catch (Exception ex) when (ex is IOException or System.Net.Sockets.SocketException or OperationCanceledException)
+    {
+        return TypedResults.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    }
+    if (reply.Result is not { } result)
+        return TypedResults.Text(reply.Problem, statusCode: StatusCodes.Status400BadRequest);
+    string Line(LogEntry e) => $"{e.Time.ToLocalTime():yyyy-MM-dd HH:mm:ss.fff} {e.Kind.ToString().ToUpperInvariant(),-7} {e.Program}{(e.Process is { } id ? $"[{id}]" : "")}: {e.Message.Replace("\n", "\n    ")}";
+    return TypedResults.Text(string.Concat(query.Grouped
+        ? result.Groups.Select(g => $"{g.Count,7} x {Line(g.Last)}\n") : result.Entries.Select(e => Line(e) + "\n")), "text/plain", System.Text.Encoding.UTF8);
+}).RequireAuthorization(policy => policy.RequireRole(Roles.Admin));
 
 // The token proves that the request comes from this app's own button, so that other sites can't log people out.
 app.MapPost("/logout", async Task<IResult> (HttpContext context, IAntiforgery antiforgery) =>

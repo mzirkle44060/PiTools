@@ -26,6 +26,11 @@
         </div>
         <AuthorizeView Roles="@Roles.Admin">
             <div class="nav-item px-3">
+                <NavLink class="nav-link" href="logs">
+                    <span class="bi bi-logs-nav-menu" aria-hidden="true"></span> @L["Logs"]
+                </NavLink>
+            </div>
+            <div class="nav-item px-3">
                 <NavLink class="nav-link" href="pis">
                     <span class="bi bi-pis-nav-menu" aria-hidden="true"></span> @L["All my Pis"]
                 </NavLink>

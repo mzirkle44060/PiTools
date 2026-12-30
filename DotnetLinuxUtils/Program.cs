@@ -90,6 +90,14 @@ static async Task<int> EvalModuleAsync(string[] args)
         return 0;
     }
 
+    if (args is ["answer-log"] && OperatingSystem.IsLinux())
+    {
+        // <4> makes it a warning. Its unit only logs those, because looking at the log shouldn't fill it.
+        await LogHelper.AnswerAsync(Console.OpenStandardInput(), Console.OpenStandardOutput(), new BashExecutor(),
+            text => Console.Error.WriteLine($"<4>{text}"));
+        return 0;
+    }
+
     if (args is ["answer-service"] && OperatingSystem.IsLinux())
     {
         await ServiceHelper.AnswerAsync(Console.OpenStandardInput(), Console.OpenStandardOutput(), new BashExecutor(),

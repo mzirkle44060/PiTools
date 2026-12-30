@@ -12,6 +12,10 @@ linux-arm64  64-bit Raspberry Pi OS (default)
 linux-arm    32-bit Raspberry Pi OS
 linux-x64    64-bit PC
 
+.PARAMETER TestBuild
+Marks the package as a test build of the version, such as 1.28.0~test202612301045. The real release then counts as newer,
+so it replaces the test build with the next updates.
+
 .EXAMPLE
 .\package.ps1
 
@@ -20,7 +24,8 @@ linux-x64    64-bit PC
 #>
 param(
     [ValidateSet('linux-arm64', 'linux-arm', 'linux-x64')]
-    [string]$Runtime = 'linux-arm64'
+    [string]$Runtime = 'linux-arm64',
+    [switch]$TestBuild
 )
 
 $ErrorActionPreference = 'Stop'
@@ -36,6 +41,7 @@ Push-Location $PSScriptRoot
 try {
     $version = dotnet msbuild DotnetLinuxUtils/DotnetLinuxUtils.csproj -getProperty:Version
     if ($LASTEXITCODE -ne 0 -or -not $version) { throw 'Could not read the version.' }
+    if ($TestBuild) { $version = "$version~test$(Get-Date -Format 'yyyyMMddHHmm')" }
 
     $publish = "dist/publish-$Runtime"
     if (Test-Path $publish) {

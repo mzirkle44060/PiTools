@@ -9,7 +9,7 @@
 | `voltage` | Voltages, and recent warnings about them | [Health](Health-and-history) |
 | `usbstatus` | USB power, and slowdowns | [Health](Health-and-history) |
 | `machine-history` | Lowest and highest values of the last days | [History](Health-and-history#history) |
-| `peek-logs` | Search the system log | [Health](Health-and-history#services) |
+| `peek-logs` | Search the system log | [Logs](Logs) |
 | `pis` | How your other Pis are doing | [All my Pis](All-my-Pis) |
 | `pins` | GPIO pins and buses | [GPIO pins](GPIO-pins) |
 | `network` | Addresses | [Network](Network-and-Wi-Fi) |

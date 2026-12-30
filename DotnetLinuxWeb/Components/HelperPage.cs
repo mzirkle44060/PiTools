@@ -86,7 +86,8 @@ public abstract class HelperPage<TRequest, TReply> : ComponentBase, IDisposable 
 
     protected void ClearMessage() => Message = null;
 
-    private void Show(string message, bool failed) => (Message, Failed) = (message, failed);
+    /// <summary>Tells how something went.</summary>
+    protected void Show(string message, bool failed) => (Message, Failed) = (message, failed);
 
     private async Task<TReply> AskAsync(Func<string, TRequest> request)
     {
