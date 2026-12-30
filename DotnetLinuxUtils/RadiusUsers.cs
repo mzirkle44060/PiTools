@@ -45,7 +45,7 @@ public static class RadiusUsers
             case "-a":
                 if (args.Length is not (3 or 4))
                     return Usage("-a <username> <password> [description] (quote a value that contains spaces)");
-                await store.AddAsync(args[1], args[2], RadiusUserStore.DefaultReplyMessage, args.ElementAtOrDefault(3) ?? "");
+                await store.AddAsync(args[1], args[2], args.ElementAtOrDefault(3) ?? "");
                 ConsoleBuffer.WriteBufferLine($"Radius user {args[1]} added.");
                 await RestartAsync(store);
                 return 0;
@@ -64,6 +64,17 @@ public static class RadiusUsers
                     return Usage("-c <username> [description] (quote a value that contains spaces)");
                 await store.SetDescriptionAsync(args[1], args.ElementAtOrDefault(2) ?? "");
                 ConsoleBuffer.WriteBufferLine($"Description of Radius user {args[1]} changed.");
+                return 0;
+
+            case "-g":
+                if (args.Length > 2)
+                    return Usage("-g [greeting] (quote a value that contains spaces)");
+                if (args.Length == 2)
+                {
+                    await store.SetGreetingAsync(args[1]);
+                    await RestartAsync(store);
+                }
+                Console.WriteLine($"Greeting: {await store.GetGreetingAsync()}");
                 return 0;
 
             case "-p":
@@ -115,6 +126,7 @@ public static class RadiusUsers
         ConsoleBuffer.WriteBufferLine("-a <username> <password> [description]: Add a new Radius user");
         ConsoleBuffer.WriteBufferLine("-c <username> [description]: Change a Radius user's description, or remove it");
         ConsoleBuffer.WriteBufferLine("-p <username> <password>: Change a Radius user's password");
+        ConsoleBuffer.WriteBufferLine("-g [greeting]: Show what users are told when they sign in, or change it for everybody");
         ConsoleBuffer.WriteBufferLine("-d <username>: Delete a Radius user (the previous file is backed up)");
         ConsoleBuffer.WriteBufferLine("-r: Restart the FreeRadius Service");
         ConsoleBuffer.WriteBufferLine("-b: Backup Radius Users File");

@@ -26,6 +26,7 @@ public sealed class SampleNetworkControl : INetworkControl
         new("wlan0", true, true, true, ["10.0.0.62/24"])
     ];
 
+    private string _greeting = RadiusUserStore.DefaultGreeting;
     private readonly List<RadiusUser> _users = [new("alice", "Alice's phone and laptop"), new("bob", "")];
     private string _ssid = "Home";
     private string? _previous;
@@ -195,7 +196,10 @@ public sealed class SampleNetworkControl : INetworkControl
                 (_newAddress, _undoAt) = (request.Address, DateTime.UtcNow + NetworkUndo.ConfirmTime);
                 break;
             case NetworkAction.UserList:
-                return new NetworkReply(true, Users: [.. _users]);
+                return new NetworkReply(true, Users: [.. _users], Text: _greeting);
+            case NetworkAction.UserGreeting:
+                _greeting = request.Content!;
+                return new NetworkReply(true);
             case NetworkAction.UserAdd:
                 _users.Add(new(request.Name!, request.Description ?? ""));
                 break;

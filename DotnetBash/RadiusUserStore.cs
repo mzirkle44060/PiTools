@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace DotnetBash;
@@ -14,9 +15,12 @@ public sealed partial class RadiusUserStore(string filePath, ICommandRunner runn
     // A comment right above the entry, which FreeRADIUS ignores.
     private const string DescriptionStart = "# Description: ";
 
-    /// <summary>What a user is told when they sign in.</summary>
-    public const string DefaultReplyMessage =
-        "Hello, welcome to AstralLab 5G Network. A zero carbon footprint endeavor.";
+    // Also a comment, so that it stays with the users that get it.
+    private const string GreetingStart = "# Greeting: ";
+
+    /// <summary>What users are told when they sign in, until somebody chooses another greeting.</summary>
+    public const string DefaultGreeting = "Hello, welcome to z4labs.tech 5G Network. A zero carbon footprint endeavor.";
+    public const int MaxGreeting = 200;
 
     public string FilePath { get; } = filePath;
 
@@ -37,6 +41,37 @@ public sealed partial class RadiusUserStore(string filePath, ICommandRunner runn
             .Where(i => ParseName(lines[i]) is not (null or "DEFAULT"))
             .Select(i => new RadiusUser(ParseName(lines[i])!, DescriptionAbove(lines, i)))
             .DistinctBy(u => u.Name).OrderBy(u => u.Name, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>Returns what new users will be told when they sign in.</summary>
+    public async Task<string> GetGreetingAsync(CancellationToken cancellationToken = default) => FindGreeting(await ReadAllAsync(cancellationToken));
+
+    /// <summary>
+    /// Changes the greeting for new users and for those who get one already, after backing up the file.
+    /// The service must be restarted before it takes effect.
+    /// </summary>
+    public async Task SetGreetingAsync(string greeting, CancellationToken cancellationToken = default)
+    {
+        // The other apostrophe would end the text for FreeRADIUS.
+        greeting = greeting.Trim().Replace('\'', '\u2019');
+        string quoted = QuoteValue(greeting, "greeting");
+        // RADIUS has room for 253 bytes.
+        if (greeting.Length > MaxGreeting || Encoding.UTF8.GetByteCount(greeting) > 253 || greeting.Any(c => c is '\u2028' or '\u2029'))
+            throw new ArgumentException($"A greeting is one line of at most {MaxGreeting} characters.");
+
+        var lines = (await ReadAllAsync(cancellationToken)).Split('\n').ToList();
+        bool ofUser = false;
+        for (int i = 0; i < lines.Count; i++)
+        {
+            if (ParseName(lines[i]) is { } name)
+                ofUser = name != "DEFAULT";
+            else if (ofUser && ReplyMessage().IsMatch(lines[i]))
+                lines[i] = ReplyMessage().Replace(lines[i], match => match.Groups[1].Value + quoted);
+        }
+        lines.RemoveAll(line => line.StartsWith(GreetingStart));
+        lines.Insert(0, GreetingStart + greeting);
+        await BackupAsync(cancellationToken);
+        await WriteAsync(string.Join('\n', lines), cancellationToken);
     }
 
     /// <summary>Changes a user's description. An empty one removes it. Takes effect without a restart.</summary>
@@ -82,16 +117,15 @@ public sealed partial class RadiusUserStore(string filePath, ICommandRunner runn
 
     /// <summary>Adds a user. The service must be restarted before it takes effect.</summary>
     public async Task AddAsync(
-        string username, string password, string replyMessage, string description = "", CancellationToken cancellationToken = default)
+        string username, string password, string description = "", CancellationToken cancellationToken = default)
     {
         if (username is "" or "DEFAULT")
             throw new ArgumentException("The username can't be empty or DEFAULT, which matches every user.");
 
         string comment = FormatDescription(description);
-        string entry = (comment.Length > 0 ? comment + "\n" : "") + $"{QuoteName(username)}     Cleartext-Password := {QuoteValue(password, "password")}\n"
-            + $"         Reply-Message = {QuoteValue(replyMessage, "reply message")}\n\n";
-
         string current = await ReadAllAsync(cancellationToken);
+        string entry = (comment.Length > 0 ? comment + "\n" : "") + $"{QuoteName(username)}     Cleartext-Password := {QuoteValue(password, "password")}\n"
+            + $"         Reply-Message = {QuoteValue(FindGreeting(current), "greeting")}\n\n";
         if (current.Split('\n').Any(line => ParseName(line) == username))
             throw new ArgumentException($"{username} already exists.");
 
@@ -196,6 +230,9 @@ public sealed partial class RadiusUserStore(string filePath, ICommandRunner runn
     private static string DescriptionAbove(string[] lines, int entry) =>
         entry > 0 && lines[entry - 1].StartsWith(DescriptionStart) ? lines[entry - 1][DescriptionStart.Length..].Trim() : "";
 
+    private static string FindGreeting(string content) =>
+        content.Split('\n').FirstOrDefault(line => line.StartsWith(GreetingStart))?[GreetingStart.Length..].Trim() is { Length: > 0 } greeting ? greeting : DefaultGreeting;
+
     private static string FormatDescription(string description)
     {
         description = description.Trim();
@@ -226,6 +263,10 @@ public sealed partial class RadiusUserStore(string filePath, ICommandRunner runn
     // The part before the password, then the password with or without quotes.
     [GeneratedRegex("""(Cleartext-Password\s*:=\s*)("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[^\s,"']+)""")]
     private static partial Regex PasswordCheck();
+
+    // The same for a greeting, which is on a line of its own below the user's name.
+    [GeneratedRegex("""^(\s+Reply-Message\s*[:+]?=\s*)("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')""")]
+    private static partial Regex ReplyMessage();
 
     private static bool IsPlain(char c) => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-' or '@';
 }

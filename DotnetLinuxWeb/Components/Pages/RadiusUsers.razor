@@ -86,19 +86,30 @@ else
             </tbody>
         </table>
     }
+
+    <EditForm Model="this" OnSubmit="SaveGreetingAsync" FormName="greeting" class="card">
+        <div class="card-body">
+            <h2 class="h5">Greeting</h2>
+            <label for="greeting" class="form-label">What users are told when they sign in</label>
+            <input id="greeting" class="form-control" autocomplete="off" required maxlength="@RadiusUserStore.MaxGreeting" @bind="greeting" />
+            <p class="form-text">Not every device shows it. Users who are here already get the new one too.</p>
+            <button type="submit" class="btn btn-outline-primary btn-sm" disabled="@(Busy is not null)">Save greeting</button>
+        </div>
+    </EditForm>
 }
 
 @code {
     private IReadOnlyList<RadiusUser>? users;
     private bool loaded, editing, describing;
     private string? changing, deleting;
-    private string name = "", password = "", description = "";
+    private string name = "", password = "", description = "", greeting = "";
 
     protected override async Task LoadAsync()
     {
         if (await ReadAsync(NetworkAction.UserList) is not { } reply)
             return;
         users = reply.Users;
+        greeting = reply.Text ?? "";
         loaded = true;
     }
 
@@ -136,6 +147,14 @@ else
         if (await ChangeAsync($"Saving {user}...", adding ? $"{user} can sign in now." : describing ? $"{user} has a new description." : $"{user} has a new password.",
             ticket => new NetworkRequest(ticket, action, user, secret, Description: about)))
             (editing, describing, changing, name, password, description) = (false, false, null, "", "", "");
+    }
+
+    private async Task SaveGreetingAsync()
+    {
+        string text = greeting;
+        // What was typed stays if it fails, for another try.
+        if (!await ChangeAsync("Saving the greeting...", "The greeting was changed.", ticket => new NetworkRequest(ticket, NetworkAction.UserGreeting, Content: text)))
+            greeting = text;
     }
 
     private async Task DeleteAsync()

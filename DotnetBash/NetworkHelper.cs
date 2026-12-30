@@ -6,7 +6,7 @@ public enum NetworkAction
 {
     WifiStatus, WifiConnect, WifiJoin, Keep,
     RouterStatus, RouterSetUp, RouterOn, RouterOff,
-    UserList, UserAdd, UserChangePassword, UserDescribe, UserDelete,
+    UserList, UserAdd, UserChangePassword, UserDescribe, UserDelete, UserGreeting,
     RouterLan,
     PortStatus, PortSet,
     WifiForget,
@@ -191,10 +191,15 @@ public static class NetworkHelper
                     return new NetworkReply(true);
 
                 case NetworkAction.UserList:
-                    return new NetworkReply(true, Users: File.Exists(users.FilePath) ? await users.GetUsersAsync() : null);
+                    return File.Exists(users.FilePath) ? new NetworkReply(true, Users: await users.GetUsersAsync(), Text: await users.GetGreetingAsync()) : new NetworkReply(true);
+                case NetworkAction.UserGreeting:
+                    Record("changes the greeting of the RADIUS users");
+                    await users.SetGreetingAsync(request.Content ?? "");
+                    await users.RestartServiceAsync();
+                    return new NetworkReply(true);
                 case NetworkAction.UserAdd:
                     Record($"adds RADIUS user {shownName}");
-                    await users.AddAsync(name, password, RadiusUserStore.DefaultReplyMessage, request.Description ?? "");
+                    await users.AddAsync(name, password, request.Description ?? "");
                     await users.RestartServiceAsync();
                     return new NetworkReply(true);
                 case NetworkAction.UserChangePassword:

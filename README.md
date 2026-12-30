@@ -1,7 +1,31 @@
 # PiTools
 Headless PI
 
-Looks after Raspberry Pis that have no screen, keyboard or mouse: over SSH with short commands, or in a browser with **.Net PI Utilities**, a web app that runs on the Pi itself.
+Looks after Raspberry Pis that have no screen, keyboard or mouse. There are three ways in, and they work side by side:
+
+- **A tmux screen over SSH.** Log in, and your Pi's activity (`htop`), its live system log and a shell are side by side. If the connection drops, everything keeps running, and the next login brings you back to where you were.
+- **Claude on the Pi, with `claude-pi`.** Claude Code gets a pane of its own in that screen, and knows this toolkit. Ask it why something is slow or failing, and it looks for itself. It asks before it does anything that needs administrator rights.
+- **A web app, .Net PI Utilities.** It runs on the Pi itself, and has a page for almost everything below. It works on a phone too.
+
+```
++----------+-------------------------+
+|  htop    |  live system log        |
+|          |                         |
++----------+-------------------------+
+|  Claude  |  your shell             |
+|          |  $ health               |
++----------+-------------------------+
+```
+
+Turn on the screen and Claude, each for your own user on the Pi:
+
+```bash
+login-screen on          # opens at every SSH login
+claude-pi install        # installs Claude Code. Needs a Claude account or an API key
+login-screen claude on   # gives Claude its pane
+```
+
+New to tmux? `tmux-keys` shows the keys that matter.
 
 ## What it does
 
@@ -19,7 +43,9 @@ Looks after Raspberry Pis that have no screen, keyboard or mouse: over SSH with 
 | System updates | `updates` | Updates |
 | Firewall, SSH keys and blocking of attackers | `security` | Security |
 | Remote access with Tailscale | `remote` | Remote access |
-| Services and their logs | `services`, `peek-logs` | |
+| Services and their logs | `services`, `peek-logs` | Settings |
+| The screen at SSH login | `login-screen`, `tmux-keys` | |
+| Claude on the Pi | `claude-pi` | |
 
 `help` lists all commands. Settings that could cut off the connection undo themselves after two minutes, unless you confirm them.
 
