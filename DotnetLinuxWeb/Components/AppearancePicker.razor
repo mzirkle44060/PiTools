@@ -1,0 +1,79 @@
+@* The ready-made themes and icons, each shown as it looks. *@
+@inject Appearance Look
+@inject IJSRuntime Browser
+@inject ILogger<AppearancePicker> Logger
+
+<section class="card mb-3">
+    <div class="card-body">
+        <h2 class="h5">Look</h2>
+        <p class="text-secondary">For everybody who opens this app on this machine. With several machines, give each its own look to tell them apart.</p>
+        @if (problem is not null)
+        {
+            <p class="alert alert-danger" role="alert">@problem</p>
+        }
+        <fieldset class="mb-3">
+            <legend class="fs-6 fw-semibold">Theme</legend>
+            <div class="choices">
+                <label class="choice">
+                    <input type="radio" name="theme" class="visually-hidden" checked="@(Look.Choice == Appearance.Automatic)" @onchange="() => SaveAsync(Appearance.Automatic, Look.Icon)" />
+                    <span class="preview two" aria-hidden="true">
+                        @Preview(Appearance.Day)
+                        @Preview(Appearance.Night)
+                    </span>
+                    <span class="name">Like my device</span>
+                </label>
+                @foreach (var theme in Appearance.Themes)
+                {
+                    <label class="choice">
+                        <input type="radio" name="theme" class="visually-hidden" checked="@(Look.Choice == theme.Id)" @onchange="() => SaveAsync(theme.Id, Look.Icon)" />
+                        <span class="preview" aria-hidden="true">@Preview(theme)</span>
+                        <span class="name">@theme.Name</span>
+                    </label>
+                }
+            </div>
+        </fieldset>
+        <fieldset>
+            <legend class="fs-6 fw-semibold">Icon</legend>
+            <div class="choices icons">
+                @foreach (var icon in Appearance.Icons)
+                {
+                    <label class="choice">
+                        <input type="radio" name="icon" class="visually-hidden" checked="@(Look.Icon == icon.Id)" @onchange="() => SaveAsync(Look.Choice, icon.Id)" />
+                        <img src="icons/@(icon.Id).svg" width="48" height="48" alt="" />
+                        <span class="name">@icon.Name</span>
+                    </label>
+                }
+            </div>
+            <p class="form-text mb-0">In the browser's tab, and on a phone's home screen. A phone keeps the icon it was added with.</p>
+        </fieldset>
+    </div>
+</section>
+
+@code {
+    private string? problem;
+
+    // The colors come from the theme itself, because app.css gives them to anything that names it.
+    private static RenderFragment Preview(Theme theme) =>
+        @<span class="page" data-theme="@theme.Id" data-bs-theme="@(theme.Dark ? "dark" : "light")">
+            <span class="menu"></span>
+            <span class="text"><span class="line"></span><span class="line short"></span><span class="button"></span></span>
+        </span>;
+
+    private async Task SaveAsync(string theme, string icon)
+    {
+        problem = null;
+        try
+        {
+            Look.Save(theme, icon);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Logger.LogError(ex, "The look can't be saved");
+            problem = "That couldn't be saved. Is the drive full? See: disk";
+            return;
+        }
+        bool follows = theme == Appearance.Automatic;
+        await Browser.InvokeVoidAsync("showAppearance", Look.Current.Id, Look.Current.Dark,
+            follows ? Appearance.Day.Id : null, follows ? Appearance.Night.Id : null, icon);
+    }
+}

@@ -1,0 +1,95 @@
+.choices {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+    gap: 0.75rem;
+}
+
+.choices.icons {
+    grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+}
+
+.choice {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.5rem;
+    border: 2px solid var(--bs-border-color);
+    border-radius: 0.5rem;
+    cursor: pointer;
+}
+
+.choice:hover {
+    border-color: var(--bs-secondary-color);
+}
+
+.choice:has(input:checked) {
+    border-color: var(--bs-primary);
+    background-color: var(--bs-primary-bg-subtle);
+}
+
+.choice:has(input:checked) .name {
+    font-weight: 600;
+}
+
+.choice:has(input:checked) .name::before {
+    content: "\2713\00a0";
+}
+
+.choice:has(input:focus-visible) {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+}
+
+.name {
+    font-size: 0.875rem;
+    text-align: center;
+}
+
+.preview {
+    display: flex;
+    width: 100%;
+    height: 4rem;
+    overflow: hidden;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 0.3rem;
+}
+
+.page {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    background: var(--bs-body-bg);
+}
+
+.menu {
+    width: 28%;
+    background: var(--menu);
+}
+
+.text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.35rem;
+    padding: 0.55rem 0.5rem;
+}
+
+.line {
+    height: 0.3rem;
+    border-radius: 1rem;
+    background: var(--bs-body-color);
+    opacity: 0.75;
+}
+
+.line.short {
+    width: 60%;
+}
+
+.button {
+    width: 2rem;
+    height: 0.8rem;
+    margin-top: auto;
+    border-radius: 0.2rem;
+    background: var(--accent);
+}

@@ -11,6 +11,8 @@
 <UndoNotice Undo="@Undo" Disabled="@(Busy is not null)" OnKeep="KeepAsync" OnUndone="LoadAsync" />
 <ChangeResult Busy="@Busy" Message="@Message" Failed="@Failed" />
 
+<AppearancePicker />
+
 @if (settings is null)
 {
     <p class="text-secondary">@(Message is null ? "Reading the settings..." : "")</p>

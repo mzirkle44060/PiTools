@@ -49,6 +49,7 @@ builder.Configuration.AddJsonFile(
     Path.Combine(AppContext.BaseDirectory, "..", "configuration.json"), optional: true, reloadOnChange: true);
 
 builder.Services.AddSingleton<MachineMonitor>();
+builder.Services.AddSingleton(services => new Appearance(stateFolder, services.GetRequiredService<ILogger<Appearance>>()));
 if (builder.Environment.IsDevelopment() && !OperatingSystem.IsLinux())
 {
     builder.Services.AddSingleton<IAccountChecker, DevelopmentAccountChecker>();

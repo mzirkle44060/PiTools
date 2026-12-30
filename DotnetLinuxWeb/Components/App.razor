@@ -1,16 +1,22 @@
-﻿<!DOCTYPE html>
-<html lang="en">
+﻿@inject Appearance Look
+<!DOCTYPE html>
+<html lang="en" data-theme="@Look.Current.Id" data-bs-theme="@(Look.Current.Dark ? "dark" : "light")"
+      data-day="@(Follows ? Appearance.Day.Id : null)" data-night="@(Follows ? Appearance.Night.Id : null)">
 
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <base href="/" />
+    <script src="@Assets["appearance.js"]"></script>
     <ResourcePreloader />
     <link rel="stylesheet" href="@Assets["lib/bootstrap/dist/css/bootstrap.min.css"]" />
     <link rel="stylesheet" href="@Assets["app.css"]" />
     <link rel="stylesheet" href="@Assets["DotnetLinuxWeb.styles.css"]" />
     <ImportMap />
-    <link rel="icon" type="image/png" href="favicon.png" />
+    <link rel="icon" type="image/svg+xml" href="icons/@(Look.Icon).svg" data-app-icon />
+    @* For Safari, and for a phone's home screen. *@
+    <link rel="apple-touch-icon" href="icons/@(Look.Icon).png" data-app-icon />
+    <meta name="theme-color" content="@Look.Current.Bar" />
     <HeadOutlet />
 </head>
 
@@ -21,3 +27,7 @@
 </body>
 
 </html>
+
+@code {
+    private bool Follows => Look.Choice == Appearance.Automatic;
+}

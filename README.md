@@ -5,7 +5,7 @@ Looks after Raspberry Pis that have no screen, keyboard or mouse. There are thre
 
 - **A tmux screen over SSH.** Log in, and your Pi's activity (`htop`), its live system log and a shell are side by side. If the connection drops, everything keeps running, and the next login brings you back to where you were.
 - **Claude on the Pi, with `claude-pi`.** Claude Code gets a pane of its own in that screen, and knows this toolkit. Ask it why something is slow or failing, and it looks for itself. It asks before it does anything that needs administrator rights.
-- **A web app, .Net PI Utilities.** It runs on the Pi itself, and has a page for almost everything below. It works on a phone too.
+- **A web app, .Net PI Utilities.** It runs on the Pi itself, and has a page for almost everything below. It works on a phone too. Choose a theme and an icon for each Pi on the Settings page, light or dark.
 
 ```
 +----------+-------------------------+

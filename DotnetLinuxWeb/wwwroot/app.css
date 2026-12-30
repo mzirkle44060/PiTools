@@ -1,19 +1,260 @@
+/* The themes. "Appearance" in C# lists them. Anything that names one gets its colors, also a small preview of it. */
+[data-theme] {
+    --menu: linear-gradient(180deg, #052767 0%, #3a0647 70%);
+    --menu-text: #d7d7d7;
+    --menu-chosen: rgba(255, 255, 255, 0.37);
+    --bar: #f7f7f7;
+    --bar-line: #d6d5d5;
+    --accent: #1b6ec2;
+    --accent-hover: #155a9f;
+    --accent-text: #ffffff;
+    --focus: #258cfb;
+    --chart-blue: #257de0;
+    --chart-orange: #f47230;
+    --bs-primary: var(--accent);
+    --bs-link-color: #006bb7;
+    --bs-link-color-rgb: 0, 107, 183;
+    --bs-link-hover-color: #00508a;
+    --bs-link-hover-color-rgb: 0, 80, 138;
+}
+
+[data-bs-theme=dark][data-theme] {
+    --bs-border-color-translucent: var(--bs-border-color);
+}
+
+[data-theme=berry] {
+    --menu: linear-gradient(180deg, #8f1239 0%, #4a0a2b 75%);
+    --menu-text: #f3d9e1;
+    --bar: #fdf5f7;
+    --bar-line: #efd3db;
+    --accent: #be123c;
+    --accent-hover: #9a0f31;
+    --focus: #e0567a;
+    --bs-body-bg: #fffdfd;
+    --bs-body-bg-rgb: 255, 253, 253;
+    --bs-tertiary-bg: #fbf1f4;
+    --bs-primary-bg-subtle: #fbe4ea;
+    --bs-link-color: #b0103a;
+    --bs-link-color-rgb: 176, 16, 58;
+    --bs-link-hover-color: #850b2b;
+    --bs-link-hover-color-rgb: 133, 11, 43;
+}
+
+[data-theme=forest] {
+    --menu: linear-gradient(180deg, #14532d 0%, #0b3320 75%);
+    --menu-text: #d5e8db;
+    --bar: #f3f8f4;
+    --bar-line: #cfe0d4;
+    --accent: #15803d;
+    --accent-hover: #11662f;
+    --focus: #3fa765;
+    --bs-body-bg: #fcfefc;
+    --bs-body-bg-rgb: 252, 254, 252;
+    --bs-tertiary-bg: #eff6f0;
+    --bs-primary-bg-subtle: #dcf1e2;
+    --bs-link-color: #13713a;
+    --bs-link-color-rgb: 19, 113, 58;
+    --bs-link-hover-color: #0d5229;
+    --bs-link-hover-color-rgb: 13, 82, 41;
+}
+
+[data-theme=midnight] {
+    --menu: linear-gradient(180deg, #0b1020 0%, #1d1238 80%);
+    --menu-text: #c3c9dc;
+    --menu-chosen: rgba(122, 162, 255, 0.28);
+    --bar: #131a2c;
+    --bar-line: #283149;
+    --accent: #3b6fe0;
+    --accent-hover: #2f5cc0;
+    --focus: #7aa2ff;
+    --chart-blue: #4a8fe8;
+    --chart-orange: #dd6a30;
+    --bs-body-bg: #0f1524;
+    --bs-body-bg-rgb: 15, 21, 36;
+    --bs-body-color: #dce1ee;
+    --bs-body-color-rgb: 220, 225, 238;
+    --bs-secondary-color: #9aa4bd;
+    --bs-tertiary-bg: #182036;
+    --bs-tertiary-bg-rgb: 24, 32, 54;
+    --bs-border-color: #303a55;
+    --bs-primary-bg-subtle: #1b2a52;
+    --bs-link-color: #8db4ff;
+    --bs-link-color-rgb: 141, 180, 255;
+    --bs-link-hover-color: #b5cdff;
+    --bs-link-hover-color-rgb: 181, 205, 255;
+}
+
+[data-theme=arctic] {
+    --menu: linear-gradient(180deg, #232a36 0%, #2d3a4a 90%);
+    --menu-text: #d3dae6;
+    --menu-chosen: rgba(136, 192, 208, 0.3);
+    --bar: #343c4b;
+    --bar-line: #465064;
+    --accent: #88c0d0;
+    --accent-hover: #9fd0de;
+    --accent-text: #1c232e;
+    --focus: #88c0d0;
+    --chart-blue: #4a8fe8;
+    --chart-orange: #dd6a30;
+    --bs-body-bg: #2b323f;
+    --bs-body-bg-rgb: 43, 50, 63;
+    --bs-body-color: #e6eaf1;
+    --bs-body-color-rgb: 230, 234, 241;
+    --bs-secondary-color: #aeb8ca;
+    --bs-tertiary-bg: #343d4c;
+    --bs-tertiary-bg-rgb: 52, 61, 76;
+    --bs-border-color: #4b576c;
+    --bs-primary-bg-subtle: #35505c;
+    --bs-link-color: #96cddc;
+    --bs-link-color-rgb: 150, 205, 220;
+    --bs-link-hover-color: #bfe3ec;
+    --bs-link-hover-color-rgb: 191, 227, 236;
+}
+
+[data-theme=terminal] {
+    --menu: #020602;
+    --menu-text: #7fd894;
+    --menu-chosen: rgba(74, 222, 128, 0.25);
+    --bar: #071007;
+    --bar-line: #1d4a28;
+    --accent: #4ade80;
+    --accent-hover: #86efac;
+    --accent-text: #04140a;
+    --focus: #4ade80;
+    --chart-blue: #4a8fe8;
+    --chart-orange: #dd6a30;
+    --bs-body-bg: #050a05;
+    --bs-body-bg-rgb: 5, 10, 5;
+    --bs-body-color: #b9f5c8;
+    --bs-body-color-rgb: 185, 245, 200;
+    --bs-heading-color: #4ade80;
+    --bs-secondary-color: #76b586;
+    --bs-tertiary-bg: #0b160d;
+    --bs-tertiary-bg-rgb: 11, 22, 13;
+    --bs-border-color: #1f5230;
+    --bs-primary-bg-subtle: #0d3018;
+    --bs-link-color: #6ee79a;
+    --bs-link-color-rgb: 110, 231, 154;
+    --bs-link-hover-color: #b0f5c8;
+    --bs-link-hover-color-rgb: 176, 245, 200;
+}
+
+[data-theme=contrast] {
+    --menu: #000000;
+    --menu-text: #ffffff;
+    --menu-chosen: #5c5c00;
+    --bar: #000000;
+    --bar-line: #ffffff;
+    --accent: #ffe100;
+    --accent-hover: #fff27a;
+    --accent-text: #000000;
+    --focus: #00e5ff;
+    --chart-blue: #4a8fe8;
+    --chart-orange: #dd6a30;
+    --bs-body-bg: #000000;
+    --bs-body-bg-rgb: 0, 0, 0;
+    --bs-body-color: #ffffff;
+    --bs-body-color-rgb: 255, 255, 255;
+    --bs-secondary-color: #e4e4e4;
+    --bs-tertiary-bg: #141414;
+    --bs-tertiary-bg-rgb: 20, 20, 20;
+    --bs-border-color: #ffffff;
+    --bs-primary-bg-subtle: #333300;
+    --bs-link-color: #ffe100;
+    --bs-link-color-rgb: 255, 225, 0;
+    --bs-link-hover-color: #fff27a;
+    --bs-link-hover-color-rgb: 255, 242, 122;
+}
+
 html, body {
     font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
 }
 
-a, .btn-link {
-    color: #006bb7;
+html[data-theme=terminal] body {
+    font-family: ui-monospace, 'Cascadia Mono', Consolas, Menlo, 'DejaVu Sans Mono', monospace;
 }
 
 .btn-primary {
-    color: #fff;
-    background-color: #1b6ec2;
-    border-color: #1861ac;
+    --bs-btn-color: var(--accent-text);
+    --bs-btn-bg: var(--accent);
+    --bs-btn-border-color: var(--accent);
+    --bs-btn-hover-color: var(--accent-text);
+    --bs-btn-hover-bg: var(--accent-hover);
+    --bs-btn-hover-border-color: var(--accent-hover);
+    --bs-btn-active-color: var(--accent-text);
+    --bs-btn-active-bg: var(--accent-hover);
+    --bs-btn-active-border-color: var(--accent-hover);
+    --bs-btn-disabled-color: var(--accent-text);
+    --bs-btn-disabled-bg: var(--accent);
+    --bs-btn-disabled-border-color: var(--accent);
 }
 
-.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
-  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
+.btn-outline-primary {
+    --bs-btn-color: var(--bs-link-color);
+    --bs-btn-border-color: var(--bs-link-color);
+    --bs-btn-hover-color: var(--accent-text);
+    --bs-btn-hover-bg: var(--accent);
+    --bs-btn-hover-border-color: var(--accent);
+    --bs-btn-active-color: var(--accent-text);
+    --bs-btn-active-bg: var(--accent);
+    --bs-btn-active-border-color: var(--accent);
+    --bs-btn-disabled-color: var(--bs-link-color);
+    --bs-btn-disabled-border-color: var(--bs-link-color);
+}
+
+/* A little darker than Bootstrap's, for pages and bars that aren't quite white. */
+.btn-outline-secondary {
+    --bs-btn-color: #5c636a;
+    --bs-btn-disabled-color: #5c636a;
+}
+
+.btn-outline-danger {
+    --bs-btn-color: #c02f3d;
+    --bs-btn-disabled-color: #c02f3d;
+}
+
+/* Bootstrap keeps these the same on a dark page, where they are hard to read. */
+[data-bs-theme=dark] .text-secondary {
+    color: var(--bs-secondary-color) !important;
+}
+
+[data-bs-theme=dark] .btn-outline-secondary {
+    --bs-btn-color: var(--bs-secondary-color);
+    --bs-btn-border-color: var(--bs-secondary-color);
+    --bs-btn-disabled-color: var(--bs-secondary-color);
+    --bs-btn-disabled-border-color: var(--bs-secondary-color);
+}
+
+[data-bs-theme=dark] .btn-outline-danger {
+    --bs-btn-color: #f49aa2;
+    --bs-btn-border-color: #e0626e;
+    --bs-btn-disabled-color: #f49aa2;
+    --bs-btn-disabled-border-color: #e0626e;
+}
+
+[data-bs-theme=dark] .btn-outline-dark {
+    --bs-btn-color: currentColor;
+    --bs-btn-border-color: currentColor;
+    --bs-btn-hover-color: #000;
+    --bs-btn-hover-bg: #dee2e6;
+    --bs-btn-hover-border-color: #dee2e6;
+    --bs-btn-active-color: #000;
+    --bs-btn-active-bg: #dee2e6;
+    --bs-btn-disabled-color: currentColor;
+    --bs-btn-disabled-border-color: currentColor;
+}
+
+.form-check-input:checked {
+    background-color: var(--accent);
+    border-color: var(--accent);
+}
+
+.form-control:focus, .form-select:focus, .form-check-input:focus {
+    border-color: var(--focus);
+}
+
+.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-select:focus, .form-check-input:focus {
+  box-shadow: 0 0 0 0.1rem var(--bs-body-bg), 0 0 0 0.25rem var(--focus);
 }
 
 .content {
