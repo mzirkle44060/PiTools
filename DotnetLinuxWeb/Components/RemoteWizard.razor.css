@@ -1,0 +1,64 @@
+.choice {
+    display: flex;
+    gap: 0.75rem;
+    padding: 1rem;
+    margin-bottom: 0.75rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius);
+    cursor: pointer;
+}
+
+.choice.chosen {
+    border-color: var(--bs-primary);
+    background-color: var(--bs-primary-bg-subtle);
+}
+
+.progress {
+    height: 0.35rem;
+}
+
+.progress-bar {
+    background-color: var(--accent);
+}
+
+.todo {
+    padding-left: 1.4rem;
+}
+
+.todo li {
+    margin-bottom: 0.75rem;
+}
+
+.todo li::marker {
+    font-weight: 600;
+}
+
+.output {
+    max-height: 18rem;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.login {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 1rem 2rem;
+}
+
+.login > div {
+    flex: 1 1 18rem;
+    min-width: 0;
+}
+
+/* White around it in dark themes too, because cameras need that. */
+.qr {
+    width: 11rem;
+    height: 11rem;
+    padding: 0.6rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius);
+    background: white;
+    image-rendering: pixelated;
+}

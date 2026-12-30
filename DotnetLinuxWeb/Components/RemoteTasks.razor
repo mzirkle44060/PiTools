@@ -1,0 +1,43 @@
+@* What only the owner can do, on Tailscale's own page. Ticks off what is done. *@
+<p>@L.Html($"""Only you can allow these, on Tailscale's own page. Open the list of your machines there, and look for <strong>{Machine}</strong>:""")</p>
+<ul class="steps">
+    <li class="@(Status.LoginEnds is null ? "done" : "")">
+        <strong>@L["Stay logged in"]</strong>
+        @if (Status.LoginEnds is { } ends)
+        {
+            <div>@L.Html($"""At the right end of its line, open the <strong>⋯</strong> menu, and choose <span lang="en" class="name">Disable key expiry</span>.""")</div>
+            <div class="small text-secondary">@L.F($"Otherwise, this machine has to log in again in {HealthReader.FormatDuration(ends - DateTimeOffset.Now)}, and can't be reached from outside until somebody does that.")</div>
+        }
+    </li>
+    @if (Status.SharesHome)
+    {
+        <li class="@(Status.HomeWaits ? "" : "done")">
+            <strong>@L["Allow the network at home"]</strong>
+            @if (Status.HomeWaits)
+            {
+                <div>@L.Html($"""Choose the machine's name. On its page, choose <span lang="en" class="name">Edit</span> under <span lang="en" class="name">Subnets</span>, tick <code>{Status.HomeNetwork}</code>, and choose <span lang="en" class="name">Save</span>.""")</div>
+            }
+        </li>
+    }
+    @if (Status.ExitNode)
+    {
+        <li class="@(Status.ExitWaits ? "" : "done")">
+            <strong>@L["Allow the internet connection"]</strong>
+            @if (Status.ExitWaits)
+            {
+                <div>@L.Html($"""In the <strong>⋯</strong> menu, choose <span lang="en" class="name">Edit exit node</span>, tick <span lang="en" class="name">Allow exit node routing</span>, and choose <span lang="en" class="name">Save</span>.""")</div>
+            }
+        </li>
+    }
+</ul>
+@if (Status.LoginEnds is not null || Status.NeedsApproval)
+{
+    <a class="btn btn-primary" href="@RemoteManager.PageOf(Status)" target="_blank" rel="noopener noreferrer">@L["Open the list at Tailscale"]</a>
+    <p class="form-text mb-0 mt-2">@L["This page ticks them off when you are done. That can take a few seconds."]</p>
+}
+
+@code {
+    [Parameter, EditorRequired] public required RemoteStatus Status { get; set; }
+
+    private string Machine => Status.Name.Split('.')[0];
+}

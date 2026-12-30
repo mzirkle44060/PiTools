@@ -23,6 +23,7 @@
 }
 
 [data-theme=berry] {
+    --bs-code-color: #b8246f;
     --menu: linear-gradient(180deg, #8f1239 0%, #4a0a2b 75%);
     --menu-text: #f3d9e1;
     --bar: #fdf5f7;
@@ -41,6 +42,7 @@
 }
 
 [data-theme=forest] {
+    --bs-code-color: #b8246f;
     --menu: linear-gradient(180deg, #14532d 0%, #0b3320 75%);
     --menu-text: #d5e8db;
     --bar: #f3f8f4;
@@ -255,6 +257,66 @@ html[data-theme=terminal] body {
 
 .btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-select:focus, .form-check-input:focus {
   box-shadow: 0 0 0 0.1rem var(--bs-body-bg), 0 0 0 0.25rem var(--focus);
+}
+
+/* Changes that come by themselves. The eye should find what matters and stay where it is otherwise: small ones only fade,
+   and those worth a look are highlighted until the color has faded away. */
+@keyframes appear {
+    from { opacity: 0; }
+}
+
+@keyframes disappear {
+    to { opacity: 0; }
+}
+
+@keyframes arrive {
+    0% { opacity: 0; background-color: var(--bs-primary-bg-subtle); }
+    15%, 45% { opacity: 1; background-color: var(--bs-primary-bg-subtle); }
+}
+
+.fade-frame {
+    position: relative;
+    display: inline-block;
+}
+
+.fade-frame > .fresh {
+    border-radius: 0.25rem;
+    animation: appear 0.5s ease-out;
+}
+
+.fade-frame > .fresh.strong {
+    animation: arrive 3s ease-out;
+}
+
+.fade-frame > .gone {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    opacity: 0;
+    pointer-events: none;
+    animation: appear 0.5s ease-in reverse;
+}
+
+.badge.state {
+    transition: background-color 0.8s, color 0.8s;
+}
+
+.appears {
+    animation: appear 0.6s ease-out;
+}
+
+/* For those whom movement disturbs. */
+@media (prefers-reduced-motion: reduce) {
+    .fade-frame > .fresh, .fade-frame > .fresh.strong, .appears { animation: none; }
+    .fade-frame > .gone { display: none; }
+}
+
+/* The name of something in another app, exactly as it stands there. */
+.name {
+    padding: 0 0.1rem;
+    border-radius: 0.25rem;
+    background: var(--bs-tertiary-bg);
+    font-weight: 600;
 }
 
 /* Menus that open below their button. */

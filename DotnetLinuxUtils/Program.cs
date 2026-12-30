@@ -143,9 +143,9 @@ static async Task<int> EvalModuleAsync(string[] args)
         await new LoginBlocker(new BashExecutor()).RunAsync(Console.WriteLine, CancellationToken.None);
         return 0;
     }
-    if (args is ["run-remote-install"])
+    if (args is ["run-remote-setup"])
     {
-        await new RemoteManager(new BashExecutor()).InstallAsync();
+        await new RemoteManager(new BashExecutor()).SetUpAsync();
         return 0;
     }
     if (args is ["run-containers"])

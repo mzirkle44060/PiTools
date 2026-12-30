@@ -16,10 +16,10 @@ else
     <div class="checks">
         @foreach (var check in Snapshot.Checks.OrderBy(c => c.Percent is not null))
         {
-            <div @key="check.Name" class="card check check-@Color(check.Level)">
+            <div @key="check.Name" class="card check check-@Color(check.Level) appears">
                 <div class="card-body py-2 px-3">
                     <div class="small text-secondary">@L[check.Name]</div>
-                    <div>@L[check.Value]</div>
+                    <div><Fade Text="@L[check.Value]" Strong="@changed.Contains(check.Name)" /></div>
                     @if (check.Percent is double percent)
                     {
                         <div class="progress mt-2" role="progressbar" aria-label="@L[check.Name]" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@Meter(percent)">
@@ -61,9 +61,9 @@ else
                                     <div class="small text-secondary">@L[service.Restarts == 1 ? "Restarted itself once" : $"Restarted itself {service.Restarts} times"]</div>
                                 }
                             </td>
-                            <td>@(service.Uptime is { } uptime ? HealthReader.FormatDuration(uptime) : "–")</td>
-                            <td class="text-end">@(service.MemoryBytes is { } bytes ? HealthReader.FormatSize(bytes) : "–")</td>
-                            <td class="text-end">@(service.CpuPercent is { } cpu ? $"{Math.Round(cpu)}%" : "–")</td>
+                            <td><Fade Text="@(service.Uptime is { } uptime ? HealthReader.FormatDuration(uptime) : "–")" /></td>
+                            <td class="text-end"><Fade Text="@(service.MemoryBytes is { } bytes ? HealthReader.FormatSize(bytes) : "–")" /></td>
+                            <td class="text-end"><Fade Text="@(service.CpuPercent is { } cpu ? $"{Math.Round(cpu)}%" : "–")" /></td>
                         </tr>
                     }
                 </tbody>
@@ -75,6 +75,15 @@ else
 }
 
 @code {
+    // Checks that got better or worse with the last reading. Their numbers alone change all the time.
+    private readonly HashSet<string> changed = [];
+
+    protected override void Compare(MachineSnapshot before, MachineSnapshot now)
+    {
+        changed.Clear();
+        changed.UnionWith(now.Checks.Where(c => before.Checks.Any(b => b.Name == c.Name && b.Level != c.Level)).Select(c => c.Name));
+    }
+
     private static string Color(HealthLevel level) => ServiceBadge.Color(level);
 
     private static int Meter(double percent) => (int)Math.Clamp(Math.Round(percent), 0, 100);

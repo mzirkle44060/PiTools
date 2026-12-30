@@ -36,7 +36,11 @@ public sealed class SampleNetworkControl : INetworkControl
     private List<string> _services = ["mongod", "influxdb"];
     private IReadOnlyList<FirewallRule>? _firewall;
     private bool _blocking;
-    private RemoteStatus _remote = new(RemoteState.NotInstalled);
+    private RemoteStatus _remote = new(RemoteState.NotInstalled, HomeNetwork: "10.0.0.0/24");
+
+    private RemoteStatus Connected() => new(RemoteState.Connected, Name: "pi.example.ts.net", Addresses: ["100.64.0.5"], Account: "you@example.com",
+        LoginEnds: DateTimeOffset.Now.AddDays(180), HomeNetwork: "10.0.0.0/24", SharesHome: _remote.SharesHome, ExitNode: _remote.ExitNode,
+        NeedsApproval: _remote.SharesHome || _remote.ExitNode, HomeWaits: _remote.SharesHome, ExitWaits: _remote.ExitNode, Devices: [new("phone", "100.64.0.6", "iOS", true, null)]);
     private readonly HashSet<string> _held = [];
     private bool _daily;
     private AlertSettings _alerts = AlertSettings.Default;
@@ -156,18 +160,19 @@ public sealed class SampleNetworkControl : INetworkControl
                 break;
             case NetworkAction.RemoteStatus:
                 return new NetworkReply(true, Remote: _remote);
-            case NetworkAction.RemoteInstall:
-                _remote = new RemoteStatus(RemoteState.Off);
+            case NetworkAction.RemoteSetup:
+                _remote = new RemoteStatus(RemoteState.Installing, SharesHome: request.TurnOn, ExitNode: request.ExitNode, Output: "Adding the package source of Tailscale");
+                _ = Task.Delay(3000, CancellationToken.None).ContinueWith(_ => _remote = _remote with { State = RemoteState.NeedsLogin, LoginUrl = "https://login.tailscale.com/a/0123456789abcd" }, TaskScheduler.Default)
+                    .ContinueWith(_ => Task.Delay(8000), TaskScheduler.Default).Unwrap().ContinueWith(_ => _remote = Connected(), TaskScheduler.Default);
                 break;
             case NetworkAction.RemoteConnect:
-                _remote = new RemoteStatus(RemoteState.Connected, Name: "pi.example.ts.net", Addresses: ["100.64.0.5"], Account: "you@example.com",
-                    LoginEnds: DateTimeOffset.Now.AddDays(180), HomeNetwork: "10.0.0.0/24", Devices: [new("phone", "100.64.0.6", "iOS", true, null)]);
+                _remote = Connected();
                 break;
             case NetworkAction.RemoteDisconnect or NetworkAction.RemoteLogOut:
                 _remote = new RemoteStatus(RemoteState.Off);
                 break;
             case NetworkAction.RemoteShare:
-                _remote = _remote with { SharesHome = request.TurnOn, ExitNode = request.ExitNode, NeedsApproval = request.TurnOn || request.ExitNode };
+                _remote = _remote with { SharesHome = request.TurnOn, ExitNode = request.ExitNode, NeedsApproval = request.TurnOn || request.ExitNode, HomeWaits = request.TurnOn, ExitWaits = request.ExitNode };
                 break;
             case NetworkAction.ContainerStatus:
                 return new NetworkReply(true, Containers: new ContainerOverview(true,

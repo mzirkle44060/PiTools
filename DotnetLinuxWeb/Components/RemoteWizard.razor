@@ -1,0 +1,225 @@
+@* Leads through the whole set-up of remote access, also through what happens on Tailscale's site and on the phone. *@
+<section class="card mb-3" id="wizard">
+    <div class="card-body">
+        <p class="text-secondary small mb-1">@L.F($"Step {(Position + 1)} of {Steps.Count}")</p>
+        <div class="progress mb-3" aria-hidden="true"><div class="progress-bar" style="width: @(100 * (Position + 1) / Steps.Count)%"></div></div>
+        <div class="appears" @key="Now">
+            @switch (Now)
+            {
+                case Step.Before:
+                    <h2 class="h5">@L["Reach this machine from anywhere"]</h2>
+                    <p>@L.Html($"""This uses <a href="https://tailscale.com" target="_blank" rel="noopener">Tailscale</a>, which connects your own devices in a private, encrypted network. Nothing has to be opened on your router, and nobody else can reach this machine. It is free for personal use.""")</p>
+                    <p>@L["Do these two things first. If you have them already, go on."]</p>
+                    <ol class="todo">
+                        <li><strong>@L["Make an account"]</strong><br />
+                            @L.Html($"""Open <a href="https://login.tailscale.com/start" target="_blank" rel="noopener">Tailscale's site</a>, and sign in with an account that you have, such as Google, Microsoft, Apple or GitHub. That is all it needs.""")</li>
+                        <li><strong>@L["Install the app on your phone"]</strong><br />
+                            @L.Html($"""Get Tailscale from the <a href="https://apps.apple.com/app/tailscale/id1470499037" target="_blank" rel="noopener">App Store</a> or from <a href="https://play.google.com/store/apps/details?id=com.tailscale.ipn" target="_blank" rel="noopener">Google Play</a>. Open it, log in with the same account, and allow it to add a VPN.""")<br />
+                            <span class="small text-secondary">@L.Html($"""For a PC or a Mac, it is at <a href="https://tailscale.com/download" target="_blank" rel="noopener">tailscale.com/download</a>.""")</span></li>
+                    </ol>
+                    <p class="alert alert-secondary mb-0">@L["Use the same account everywhere. Devices with different accounts can't see each other."]</p>
+                    break;
+
+                case Step.Share:
+                    <fieldset>
+                        <legend class="h5">@L["What do you want to use from anywhere?"]</legend>
+                        <label class="choice chosen">
+                            <input type="checkbox" class="form-check-input" checked disabled />
+                            <span><strong>@L["This machine"]</strong><br />@L["This web app, SSH, and everything else that runs on it."]</span>
+                        </label>
+                        @if (Status.HomeNetwork is { } network)
+                        {
+                            <label class="choice @(home ? "chosen" : "")">
+                                <input type="checkbox" class="form-check-input" @bind="home" id="plan-home" />
+                                <span><strong>@L.F($"Everything else in the network at home, {network}")</strong><br />@L["Such as your router, printer or NAS, which can't have Tailscale themselves."]</span>
+                            </label>
+                        }
+                        <label class="choice @(exit ? "chosen" : "")">
+                            <input type="checkbox" class="form-check-input" @bind="exit" id="plan-exit" />
+                            <span><strong>@L["The internet connection at home"]</strong><br />@L["For safer browsing on public Wi-Fi. Your phone then goes online through this machine, as if you were at home."]</span>
+                        </label>
+                    </fieldset>
+                    <p class="form-text mb-0">@L["Not sure? Leave it as it is. You can change it at any time."]</p>
+                    break;
+
+                case Step.Join:
+                    <fieldset>
+                        <legend class="h5">@L["How should this machine join?"]</legend>
+                        @if (Status.Problem is not null)
+                        {
+                            <p class="alert alert-danger">@L[Status.Problem]</p>
+                            <pre class="border rounded bg-body-tertiary p-2 small output">@Status.Output</pre>
+                        }
+                        <label class="choice @(withKey ? "" : "chosen")">
+                            <input type="radio" name="join" class="form-check-input" checked="@(!withKey)" @onchange="() => withKey = false" />
+                            <span><strong>@L["I log in"]</strong><br />@L["You get a link and a code to scan. Best if you only have a few machines."]</span>
+                        </label>
+                        <label class="choice @(withKey ? "chosen" : "")">
+                            <input type="radio" name="join" class="form-check-input" checked="@withKey" @onchange="() => withKey = true" id="with-key" />
+                            <span><strong>@L["With a key"]</strong><br />@L["It joins by itself. Best for several machines, because you can use the same key for all of them."]</span>
+                        </label>
+                    </fieldset>
+                    @if (withKey)
+                    {
+                        <ol class="todo">
+                            <li>@L.Html($"""Open <a href="https://login.tailscale.com/admin/settings/keys" target="_blank" rel="noopener">Tailscale's Keys page</a>, and choose <span lang="en" class="name">Generate auth key</span>.""")</li>
+                            <li>@L.Html($"""Turn on <span lang="en" class="name">Reusable</span> if you want to use it for several machines. Leave <span lang="en" class="name">Ephemeral</span> off: otherwise, the machine is removed whenever it is offline.""")</li>
+                            <li>@L.Html($"""Optional: if you have made a tag, choose it under <span lang="en" class="name">Tags</span>. The machine then never has to log in again.""")</li>
+                            <li>@L.Html($"""Choose <span lang="en" class="name">Generate key</span>, copy the key, and paste it here:""")
+                                <input type="password" class="form-control mt-2" autocomplete="off" aria-label="@L["Key"]" placeholder="tskey-auth-..." @bind="key" @bind:event="oninput" id="key" />
+                                <div class="form-text">@L["This machine uses it once and doesn't store it. Keep a reusable key in your password manager."]</div></li>
+                        </ol>
+                    }
+                    <p class="form-text mb-0">@L[Status.State == RemoteState.NotInstalled ? "This installs Tailscale from its makers' own package source. The Updates page then keeps it up to date." : "Tailscale is installed already."]</p>
+                    break;
+
+                case Step.Install:
+                    <h2 class="h5">@L["Setting up remote access..."]</h2>
+                    <p>@L["This takes about a minute, and goes on by itself. You can leave this page open."]</p>
+                    <details><summary class="small">@L["What it is doing"]</summary><pre class="border rounded bg-body-tertiary p-2 small output mb-0 mt-2">@Status.Output</pre></details>
+                    break;
+
+                case Step.LogIn:
+                    <h2 class="h5">@L["Log in to add this machine"]</h2>
+                    <div class="login">
+                        <div>
+                            <ol class="todo">
+                                <li>@L["Choose the button, or scan the code with your phone's camera."]<br />
+                                    <a class="btn btn-primary my-2" href="@Status.LoginUrl" target="_blank" rel="noopener noreferrer" id="login">@L["Log in at Tailscale"]</a>
+                                    <div class="small text-secondary text-break">@Status.LoginUrl</div></li>
+                                <li>@L["Log in with the same account as on your phone."]</li>
+                                <li>@L.Html($"""Tailscale asks whether to add <strong>{Environment.MachineName}</strong>. Choose <span lang="en" class="name">Connect</span>.""")</li>
+                                <li>@L["Come back here. This page notices it, and goes on by itself."]</li>
+                            </ol>
+                            <button type="button" class="btn btn-link btn-sm p-0" disabled="@Busy" @onclick="OnNewLink">@L["Doesn't the link work any more? Get a new one"]</button>
+                        </div>
+                        @if (Status.LoginQr is { } picture)
+                        {
+                            <img class="qr" src="@picture" alt="@L["QR code of the link"]" />
+                        }
+                    </div>
+                    break;
+
+                case Step.Connect:
+                    <h2 class="h5">@L["Connecting..."]</h2>
+                    <p class="mb-0">@L.Html($"""If this takes long, look whether this machine waits for your approval on <a href="{RemoteManager.MachinesPage}" target="_blank" rel="noopener">Tailscale's own page</a>.""")</p>
+                    break;
+
+                case Step.Allow:
+                    <h2 class="h5">@L[Unfinished ? "Almost done" : "All done at Tailscale"]</h2>
+                    <RemoteTasks Status="Status" />
+                    break;
+
+                case Step.Try:
+                    <h2 class="h5">@L["Try it"]</h2>
+                    <ol class="todo">
+                        <li>@L["Turn off Wi-Fi on your phone, so that it is really outside your network at home."]</li>
+                        <li>@L["Open the Tailscale app there, and check that it is on."]</li>
+                        <li>@L["Open this address in the phone's browser, and bookmark it:"]<br /><a class="text-break" href="@Address">@Address</a><br />
+                            <span class="small text-secondary">@L["The browser warns about the certificate once, as it did at home."]</span></li>
+                        @if (Status.ExitNode)
+                        {
+                            <li>@L.Html($"""To go online through this machine, choose it under <span lang="en" class="name">Exit Node</span> in the app. Choose <span lang="en" class="name">None</span> to stop.""")</li>
+                        }
+                    </ol>
+                    <p>@L.Html($"""For SSH, use the same name: <code class="text-break user-select-all">ssh {User}@{Status.Name}</code>""")</p>
+                    @if (Status.SharesHome)
+                    {
+                        <p>@L.Html($"""Everything else at home keeps its address, so your router is where it always was. Only a device with Linux needs this once: <code class="user-select-all">sudo tailscale set --accept-routes</code>""")</p>
+                    }
+                    break;
+            }
+        </div>
+        @if (Now is Step.Before or Step.Share or Step.Join or Step.Allow or Step.Try)
+        {
+            <div class="d-flex gap-2 mt-3">
+                @if (Now is Step.Share or Step.Join || Now == Step.Try && allowed)
+                {
+                    <button type="button" class="btn btn-outline-secondary" disabled="@Busy" @onclick="Back">@L["Back"]</button>
+                }
+                <button type="button" class="btn btn-@(Now == Step.Allow && Unfinished ? "outline-secondary" : "primary")" disabled="@(Busy || Now == Step.Join && withKey && key.Trim() == "")" @onclick="NextAsync" id="next">
+                    @L[Now switch { Step.Join => "Start", Step.Allow when Unfinished => "Later", Step.Try => "Finish", _ => "Next" }]
+                </button>
+            </div>
+        }
+    </div>
+</section>
+
+@code {
+    private enum Step { Before, Share, Join, Install, LogIn, Connect, Allow, Try }
+
+    // Before the set-up, somebody goes from step to step. After that, this machine's state decides.
+    private Step before;
+    private bool home, exit, withKey, trying;
+    // Whether there was something to allow, so that somebody can go back to it.
+    private bool allowed;
+    private string key = "";
+
+    [Parameter, EditorRequired] public required RemoteStatus Status { get; set; }
+    /// <summary>The name that somebody uses for SSH.</summary>
+    [Parameter] public string User { get; set; } = "";
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback<RemotePlan> OnSetUp { get; set; }
+    [Parameter] public EventCallback OnNewLink { get; set; }
+    [Parameter] public EventCallback OnFinish { get; set; }
+
+    private List<Step> Steps =>
+        [Step.Before, Step.Share, Step.Join, Step.Install, .. withKey ? Array.Empty<Step>() : [Step.LogIn], Step.Allow, Step.Try];
+
+    private Step Now => Status.State switch
+    {
+        RemoteState.NotInstalled => before,
+        RemoteState.Installing => Step.Install,
+        RemoteState.NeedsLogin => Status.LoginUrl is null ? before : Step.LogIn,
+        RemoteState.Connected when trying || !allowed => Step.Try,
+        RemoteState.Connected => Step.Allow,
+        _ => Step.Connect
+    };
+
+    private int Position => Steps.IndexOf(Now == Step.Connect ? withKey ? Step.Install : Step.LogIn : Now);
+
+    private bool Unfinished => Status.LoginEnds is not null || Status.NeedsApproval;
+
+    private string Address => $"https://{Status.Name}:{WebDevKitManager.HttpsPort}";
+
+    protected override void OnInitialized() => (home, exit) = (Status.SharesHome, Status.ExitNode);
+
+    protected override void OnParametersSet()
+    {
+        if (Status.State == RemoteState.Connected && Unfinished)
+            allowed = true;
+        // It didn't work, so show why where it can be tried again.
+        if (Status is { Problem: not null, State: RemoteState.NotInstalled or RemoteState.NeedsLogin } && before == Step.Before)
+            before = Step.Join;
+    }
+
+    private void Back()
+    {
+        if (Now == Step.Try)
+            trying = false;
+        else
+            before--;
+    }
+
+    private async Task NextAsync()
+    {
+        switch (Now)
+        {
+            case Step.Before or Step.Share:
+                before++;
+                break;
+            case Step.Join:
+                string entered = withKey ? key : "";
+                // Doesn't stay in the page.
+                key = "";
+                await OnSetUp.InvokeAsync(new RemotePlan(home, exit, entered));
+                break;
+            case Step.Allow:
+                trying = true;
+                break;
+            case Step.Try:
+                await OnFinish.InvokeAsync();
+                break;
+        }
+    }
+}

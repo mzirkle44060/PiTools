@@ -16,7 +16,7 @@ public enum NetworkAction
     UpdateStatus, UpdateCheck, UpdateInstall, UpdateHold, UpdateDaily, Restart,
     PiStatus, PiAdd, PiRemove, PiShare, PiUnshare,
     SecurityStatus, FirewallSet, FirewallOff, SshSet, SshKeyAdd, SshKeyRemove, BlockingSet, Unblock,
-    RemoteStatus, RemoteInstall, RemoteConnect, RemoteDisconnect, RemoteLogOut, RemoteShare,
+    RemoteStatus, RemoteSetup, RemoteConnect, RemoteDisconnect, RemoteLogOut, RemoteShare,
     ContainerStatus, ContainerInstall, ContainerControl, ContainerLog, ContainerRemove, AppFile, AppSave, AppUpdate, AppRemove
 }
 
@@ -33,12 +33,13 @@ public enum NetworkAction
 /// <param name="Key">
 /// The public key for <see cref="NetworkAction.SshKeyAdd"/>, with its name as <paramref name="Description"/>, or the fingerprint for
 /// <see cref="NetworkAction.SshKeyRemove"/>. Both are for the user <paramref name="Name"/>.
+/// Or the key to join with, for <see cref="NetworkAction.RemoteSetup"/>.
 /// </param>
 /// <param name="Content">
 /// For <see cref="NetworkAction.AppSave"/>, the file for Docker Compose, with whether the app is new as <paramref name="TurnOn"/>. For
 /// <see cref="NetworkAction.ContainerControl"/>, what to do.
 /// </param>
-/// <param name="ExitNode">For <see cref="NetworkAction.RemoteShare"/>, with whether to share the home network as <paramref name="TurnOn"/>.</param>
+/// <param name="ExitNode">For <see cref="NetworkAction.RemoteShare"/> and <see cref="NetworkAction.RemoteSetup"/>, with whether to share the home network as <paramref name="TurnOn"/>.</param>
 /// <param name="RootLogin">For <see cref="NetworkAction.SshSet"/>, with whether passwords work as <paramref name="TurnOn"/>.</param>
 /// <param name="Bus">For <see cref="NetworkAction.PinBusSet"/>, with <paramref name="TurnOn"/>.</param>
 public sealed record NetworkRequest(
@@ -344,9 +345,9 @@ public static class NetworkHelper
 
                 case NetworkAction.RemoteStatus:
                     return new NetworkReply(true, Remote: await remote.GetAsync());
-                case NetworkAction.RemoteInstall:
-                    Record("installs Tailscale");
-                    await remote.StartInstallAsync();
+                case NetworkAction.RemoteSetup:
+                    Record($"sets up Tailscale: home network {(request.TurnOn ? "on" : "off")}, internet connection {(request.ExitNode ? "on" : "off")}{(string.IsNullOrWhiteSpace(request.Key) ? "" : ", with a key")}");
+                    await remote.StartSetupAsync(new RemotePlan(request.TurnOn, request.ExitNode, request.Key));
                     return new NetworkReply(true);
                 case NetworkAction.RemoteConnect:
                     Record("connects to Tailscale");

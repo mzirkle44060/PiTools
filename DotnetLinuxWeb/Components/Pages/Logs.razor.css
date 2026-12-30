@@ -131,8 +131,40 @@
     font-size: 0.875rem;
 }
 
+/* The old result fades out while the new one is read, and then the new lines fade in. */
+.log {
+    transition: opacity 0.3s;
+}
+
 .log.old {
-    opacity: 0.6;
+    opacity: 0.35;
+}
+
+.log tbody tr {
+    animation: appear 0.4s ease-out;
+}
+
+.log tbody tr.arrived {
+    animation: arrive 3s ease-out;
+}
+
+.log tbody tr.closing {
+    animation: disappear 0.18s ease-in forwards;
+}
+
+.stack {
+    transition: height 0.4s ease-out;
+}
+
+.kind, .bar {
+    transition: background-color 0.2s, border-color 0.2s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .log, .stack, .kind, .bar { transition: none; }
+    .log tbody tr, .log tbody tr.closing { animation: none; }
+    /* Highlighted for a moment, without fading. */
+    .log tbody tr.arrived { animation-timing-function: step-end; }
 }
 
 .log th {

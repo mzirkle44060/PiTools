@@ -105,6 +105,27 @@ button.pin.selected {
     border: 2px solid var(--bs-border-color);
     border-radius: 50%;
     font-size: 0.75rem;
+    transition: background-color 0.4s, border-color 0.4s, color 0.4s;
+}
+
+/* Shows where something changed, and fades away. */
+.dot.flip { animation: flip 2s ease-out; }
+.dot.flop { animation: flop 2s ease-out; }
+
+@keyframes flip {
+    0%, 30% { box-shadow: 0 0 0 0.25rem var(--focus); }
+    100% { box-shadow: 0 0 0 0.25rem transparent; }
+}
+
+@keyframes flop {
+    0%, 30% { box-shadow: 0 0 0 0.25rem var(--focus); }
+    100% { box-shadow: 0 0 0 0.25rem transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dot { transition: none; }
+    /* Stays for a moment and then goes, without fading. */
+    .dot.flip, .dot.flop { animation-timing-function: step-end; }
 }
 
 .dot.high { background: #198754; border-color: #198754; color: white; }

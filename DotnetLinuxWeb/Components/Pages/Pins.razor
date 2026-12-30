@@ -40,8 +40,8 @@ else
                         {
                             <button type="button" class="pin @(position % 2 == 1 ? "left" : "right") @(selected == number ? "selected" : "")" aria-pressed="@(selected == number ? "true" : "false")"
                                     aria-label="@L.F($"GPIO {number}, {L[pin.Function]}{L[pin.High is null ? "" : pin.High.Value ? ", high" : ", low"]}")" @onclick="() => Select(pin)">
-                                <span class="text"><strong>@L.F($"GPIO {number}")</strong> <span class="detail">@(pin.Name != "" ? pin.Name : pin.Function == "unused" ? "" : L[pin.Function])</span></span>
-                                <span class="dot @(pin.High == true ? "high" : pin.High == false ? "low" : "")">@position</span>
+                                <span class="text"><strong>@L.F($"GPIO {number}")</strong> <span class="detail"><Fade Text="@(pin.Name != "" ? pin.Name : pin.Function == "unused" ? "" : L[pin.Function])" Strong="true" /></span></span>
+                                <span class="dot @(pin.High == true ? "high" : pin.High == false ? "low" : "") @(flips.GetValueOrDefault(number) switch { 0 => "", var f => f % 2 == 0 ? "flip" : "flop" })">@position</span>
                             </button>
                         }
                     }
@@ -161,6 +161,8 @@ else
     private bool keep;
     private IReadOnlyList<I2cDevice>? devices;
     private bool live;
+    // How often each pin changed. The ring around it only starts again if its name is another one than last time.
+    private readonly Dictionary<int, int> flips = [];
 
     private static (string Title, string Text) Explain(PinBus bus) => bus switch
     {
@@ -173,8 +175,13 @@ else
 
     protected override async Task LoadAsync()
     {
-        if (await ReadAsync(NetworkAction.PinStatus) is { Pins: { } read })
-            overview = read;
+        if (await ReadAsync(NetworkAction.PinStatus) is not { Pins: { } read })
+            return;
+        // Changed while somebody watches, or by themselves.
+        foreach (var pin in read.Pins)
+            if (overview?.Pins.FirstOrDefault(p => p.Number == pin.Number) is { } before && before.High != pin.High)
+                flips[pin.Number] = flips.GetValueOrDefault(pin.Number) + 1;
+        overview = read;
     }
 
     private void Select(PinStatus pin)

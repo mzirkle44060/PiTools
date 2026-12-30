@@ -13,49 +13,16 @@
 {
     <p class="text-secondary">@L[Message is null ? "Reading the remote access..." : ""]</p>
 }
+else if (wizard)
+{
+    <RemoteWizard Status="status" User="@user" Busy="@(Busy is not null)" OnSetUp="SetUpAsync" OnNewLink="ConnectAsync" OnFinish="() => wizard = false" />
+}
 else
 {
     <section class="card mb-3" id="main">
         <div class="card-body">
             @switch (status.State)
             {
-                case RemoteState.NotInstalled:
-                    <h2 class="h5">@L["Reach this machine from anywhere"]</h2>
-                    <p>@L.Html($"""This uses <a href="https://tailscale.com" target="_blank" rel="noopener">Tailscale</a>, which connects your own devices in a private, encrypted network. Nothing has to be opened on your router, and nobody else can reach this machine.""")</p>
-                    <ol>
-                        <li>@L["Make a free account at Tailscale, if you don't have one."]</li>
-                        <li>@L["Install its app on your phone or PC, and log in there."]</li>
-                        <li>@L["Install it here, and log in with the same account."]</li>
-                    </ol>
-                    @if (status.Problem is not null)
-                    {
-                        <p class="alert alert-danger">@L[status.Problem]</p>
-                        <pre class="border rounded bg-body-tertiary p-2 small output">@status.Output</pre>
-                    }
-                    <button type="button" class="btn btn-primary" disabled="@(Busy is not null)" @onclick="InstallAsync">@L["Install Tailscale here"]</button>
-                    <p class="form-text mb-0 mt-2">@L["It comes from its makers' own package source, which is added to this machine. The Updates page then keeps it up to date."]</p>
-                    break;
-
-                case RemoteState.Installing:
-                    <h2 class="h5">@L["Installing Tailscale..."]</h2>
-                    <pre class="border rounded bg-body-tertiary p-2 small output mb-0">@status.Output</pre>
-                    break;
-
-                case RemoteState.NeedsLogin:
-                    <h2 class="h5">@L["Log in to add this machine"]</h2>
-                    @if (status.LoginUrl is { } url)
-                    {
-                        <p>@L["Open this link on any device, and log in with your Tailscale account. This page notices when you are done."]</p>
-                        <a class="btn btn-primary" href="@url" target="_blank" rel="noopener noreferrer" id="login">@L["Log in at Tailscale"]</a>
-                        <p class="small text-secondary text-break mb-0 mt-2">@url</p>
-                    }
-                    else
-                    {
-                        <p>@L["Tailscale is installed. Next, this machine needs a link to log in with."]</p>
-                        <button type="button" class="btn btn-primary" disabled="@(Busy is not null)" @onclick="ConnectAsync">@L["Get the link"]</button>
-                    }
-                    break;
-
                 case RemoteState.Off:
                     <h2 class="h5">@L["Remote access"] <span class="badge text-bg-secondary">@L["Off"]</span></h2>
                     @if (status.Problem is not null)
@@ -68,7 +35,7 @@ else
 
                 case RemoteState.Connecting:
                     <h2 class="h5">@L["Connecting..."]</h2>
-                    <p class="mb-0">@L.Html($"""If this takes long, look whether this machine waits for your approval on <a href="{AdminPage}" target="_blank" rel="noopener">Tailscale's own page</a>.""")</p>
+                    <p class="mb-0">@L.Html($"""If this takes long, look whether this machine waits for your approval on <a href="{RemoteManager.MachinesPage}" target="_blank" rel="noopener">Tailscale's own page</a>.""")</p>
                     break;
 
                 case RemoteState.Connected:
@@ -82,12 +49,6 @@ else
                         <dt>@L["This web app"]</dt><dd><a href="https://@status.Name:@WebDevKitManager.HttpsPort" class="text-break">@L.F($"https://{status.Name}:{WebDevKitManager.HttpsPort}")</a></dd>
                         <dt>@L["SSH"]</dt><dd>@L.Html($"""<code class="text-break user-select-all">{status.Name}</code> or <code class="user-select-all">{status.Addresses?.FirstOrDefault()}</code>, instead of the address at home""")</dd>
                     </dl>
-                    @if (status.LoginEnds is { } ends)
-                    {
-                        <p class="alert alert-@(ends - DateTimeOffset.Now < TimeSpan.FromDays(14) ? "warning" : "secondary")">
-                            @L.Html($"""In <strong>{HealthReader.FormatDuration(ends - DateTimeOffset.Now)}</strong>, this machine has to log in again, and can't be reached remotely until somebody does that. For a machine like this one, turn that off: on <a href="{AdminPage}" target="_blank" rel="noopener">Tailscale's own page</a>, open the menu next to it and choose "Disable key expiry".""")
-                        </p>
-                    }
                     @if (confirming is null)
                     {
                         <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@(Busy is not null)" @onclick='() => confirming = "off"'>@L["Turn off..."]</button>
@@ -106,6 +67,16 @@ else
 
     @if (status.State == RemoteState.Connected)
     {
+        @if (Unfinished || finished)
+        {
+            <section class="card mb-3 @(!Unfinished ? "border-success" : status.LoginEnds - DateTimeOffset.Now < TimeSpan.FromDays(14) ? "border-danger" : "border-warning")" id="finish">
+                <div class="card-body">
+                    <h2 class="h5">@L[Unfinished ? "Almost done" : "All done at Tailscale"]</h2>
+                    <RemoteTasks Status="status" />
+                </div>
+            </section>
+        }
+
         <section class="card mb-3" id="share">
             <div class="card-body">
                 <h2 class="h5">@L["What your devices can use through this machine"]</h2>
@@ -116,10 +87,6 @@ else
                 }
                 <div class="form-check form-switch"><input @key="Changes" id="exit" type="checkbox" role="switch" class="form-check-input" checked="@status.ExitNode" disabled="@(Busy is not null)" @onchange="() => ShareAsync(status.SharesHome, !status.ExitNode)" /><label class="form-check-label" for="exit">@L["The internet connection at home"]</label></div>
                 <div class="form-text">@L["For safer browsing on public Wi-Fi. Choose this machine as the exit node in the app on your device."]</div>
-                @if (status.NeedsApproval)
-                {
-                    <p class="alert alert-warning mb-0 mt-3">@L.Html($"""You still have to allow this once: on <a href="{AdminPage}" target="_blank" rel="noopener">Tailscale's own page</a>, open the menu next to this machine and choose "Edit route settings".""")</p>
-                }
             </div>
         </section>
 
@@ -146,20 +113,33 @@ else
 }
 
 @code {
-    private const string AdminPage = "https://login.tailscale.com/admin/machines";
-
     private RemoteStatus? status;
     // What is about to be done: "off" or "out".
     private string? confirming;
     private bool watching;
 
-    private bool Changing => status is { State: RemoteState.Installing or RemoteState.Connecting } or { State: RemoteState.NeedsLogin, LoginUrl: not null };
+    // Waits for something that happens elsewhere.
+    private bool Changing => status is { State: RemoteState.Installing or RemoteState.Connecting } or { State: RemoteState.NeedsLogin, LoginUrl: not null } || Unfinished;
+
+    /// <summary>Whether something is left that only the owner can do.</summary>
+    private bool Unfinished => status is { State: RemoteState.Connected } && (status.LoginEnds is not null || status.NeedsApproval);
+
+    // Whether that got done while this page was open.
+    private bool finished;
+    // Leads through the set-up, and stays until its last step.
+    private bool wizard;
+    private string user = "";
 
     protected override async Task LoadAsync()
     {
         if (await ReadAsync(NetworkAction.RemoteStatus) is not { Remote: { } read })
             return;
+        finished = read.State == RemoteState.Connected && (finished || Unfinished);
         status = read;
+        wizard |= read.State is RemoteState.NotInstalled or RemoteState.Installing or RemoteState.NeedsLogin;
+        if (read.State == RemoteState.Off)
+            wizard = false;
+        user = (await Login).User.Identity?.Name ?? "";
         if (Changing && !watching)
             _ = WatchAsync();
     }
@@ -171,9 +151,9 @@ else
         try
         {
             // Not forever, in case the page is forgotten.
-            for (int i = 0; i < 600 && Changing; i++)
+            for (int i = 0; i < 400 && Changing; i++)
             {
-                await Task.Delay(TimeSpan.FromSeconds(3), Closed);
+                await Task.Delay(TimeSpan.FromSeconds(Unfinished ? 6 : 3), Closed);
                 if (Busy is null)
                     await LoadAsync();
                 StateHasChanged();
@@ -189,7 +169,8 @@ else
         }
     }
 
-    private Task InstallAsync() => ChangeAsync("Starting...", null, ticket => new NetworkRequest(ticket, NetworkAction.RemoteInstall));
+    private Task SetUpAsync(RemotePlan plan) => ChangeAsync("Starting...", null,
+        ticket => new NetworkRequest(ticket, NetworkAction.RemoteSetup, TurnOn: plan.ShareHome, ExitNode: plan.ExitNode, Key: plan.Key));
 
     private Task ConnectAsync() => ChangeAsync("Asking Tailscale. This takes a few seconds...", null, ticket => new NetworkRequest(ticket, NetworkAction.RemoteConnect));
 
@@ -197,6 +178,7 @@ else
     {
         var action = confirming == "out" ? NetworkAction.RemoteLogOut : NetworkAction.RemoteDisconnect;
         confirming = null;
+        finished = false;
         await ChangeAsync("One moment...", "This machine can only be reached from its own network now.", ticket => new NetworkRequest(ticket, action));
     }
 

@@ -124,7 +124,14 @@ else
     <p class="small text-secondary mb-2" role="status">
         @if (Live)
         {
-            @L[liveWorks ? "New messages show up here as they come." : "Connecting to the log..."]
+            @if (held.Count > 0)
+            {
+                @L.F($"New messages wait until you close this one: {held.Count:N0}")
+            }
+            else
+            {
+                @L[liveWorks ? "New messages show up here as they come." : "Connecting to the log..."]
+            }
         }
         else if (Shown < result.Total)
         {
@@ -152,7 +159,7 @@ else
     }
     else if (Shown > 0)
     {
-        <table class="log @(reading && !Live ? "old" : "")">
+        <table class="log @(reading && (!Live || !filled) ? "old" : "")">
             <thead>
                 <tr>
                     @if (filter.Grouped)
@@ -169,7 +176,7 @@ else
                 @foreach (var (entry, group) in Rows)
                 {
                     bool open = opened == entry.Cursor;
-                    <tr @key="entry.Cursor" class="@Css(entry.Kind) @(open ? "open" : "")" @onclick="() => OpenAsync(entry)">
+                    <tr @key="entry.Cursor" class="@Css(entry.Kind) @(open ? "open" : "") @(arrived.Contains(entry.Cursor) ? "arrived" : "")" @onclick="() => OpenAsync(entry)">
                         @if (group is not null)
                         {
                             <td class="number">@group.Count.ToString("N0", Numbers)<span class="d-md-none">×</span></td>
@@ -181,7 +188,7 @@ else
                     </tr>
                     if (open)
                     {
-                        <tr class="details" @key="@($"{entry.Cursor} details")">
+                        <tr class="details @(closing ? "closing" : "")" @key="@($"{entry.Cursor} details")">
                             <td colspan="@(group is null ? 4 : 5)">
                                 <pre class="full" tabindex="0">@Marked(entry.Message)</pre>
                                 @if (group is { Count: > 1 })
@@ -263,10 +270,18 @@ else
     private readonly LinkedList<LogEntry> liveEntries = [];
     private readonly int[] liveKinds = new int[4];
 
-    private bool Live => live is not null;
-    private int Shown => Live ? liveEntries.Count : filter.Grouped ? result!.Groups.Count : result!.Entries.Count;
+    // Came while somebody watches, so they are highlighted for a moment.
+    private readonly HashSet<string> arrived = [];
+    // Came while a message is open. They wait, so that it doesn't move away from whoever reads it.
+    private readonly List<LogEntry> held = [];
+    private bool closing;
+    // Whether the older ones were read since it started. Until then, those from before stay, so that the list isn't empty.
+    private bool filled;
 
-    private IEnumerable<(LogEntry, LogGroup?)> Rows => Live ? liveEntries.Select(e => (e, (LogGroup?)null))
+    private bool Live => live is not null;
+    private int Shown => Live ? Rows.Count() : filter.Grouped ? result!.Groups.Count : result!.Entries.Count;
+
+    private IEnumerable<(LogEntry, LogGroup?)> Rows => Live ? liveEntries.Concat(filled ? [] : result!.Entries.Take(50)).Select(e => (e, (LogGroup?)null))
         : filter.Grouped ? result!.Groups.Select(g => (g.Last, (LogGroup?)g)) : result!.Entries.Select(e => (e, (LogGroup?)null));
 
     // The chosen one stays in the list, also if there is nothing from it in this time.
@@ -346,6 +361,7 @@ else
         if (Live && result is not null)
             foreach (var entry in result.Entries.Take(50).Where(e => liveEntries.All(l => l.Cursor != e.Cursor)))
                 liveEntries.AddLast(entry);
+        filled = true;
         if (!reply.Done)
             Show(reply.Problem!, failed: true);
         else if (Busy is null)
@@ -415,10 +431,20 @@ else
 
     private async Task OpenAsync(LogEntry entry)
     {
-        details = null;
-        opened = opened == entry.Cursor ? null : entry.Cursor;
-        if (opened is null)
+        if (opened == entry.Cursor)
+        {
+            // Fades out first.
+            closing = true;
+            StateHasChanged();
+            await Task.Delay(180);
+            closing = false;
+            if (opened == entry.Cursor)
+                opened = null;
+            ReleaseHeld();
             return;
+        }
+        details = null;
+        opened = entry.Cursor;
         string ticket = (await Login).User.FindFirst(Roles.TicketClaim)?.Value ?? "";
         try
         {
@@ -465,6 +491,8 @@ else
         live = null;
         liveWorks = false;
         liveEntries.Clear();
+        arrived.Clear();
+        held.Clear();
         Array.Clear(liveKinds);
     }
 
@@ -472,6 +500,7 @@ else
     {
         StopLive();
         opened = null;
+        filled = false;
         live = CancellationTokenSource.CreateLinkedTokenSource(Closed);
         _ = FollowAsync(live);
     }
@@ -484,8 +513,8 @@ else
             try
             {
                 var query = LogFilter.Parse(Address).ToQuery(Step) with { Order = LogOrder.Newest, Grouped = false };
-                var last = DateTime.UtcNow;
                 bool drawing = false;
+                int burst = 0;
                 await foreach (var reply in Control.FollowAsync(new LogRequest(ticket, LogAction.Follow, query), mine.Token))
                 {
                     if (mine != live)
@@ -500,10 +529,12 @@ else
                     liveWorks = true;
                     if (reply.Entry is { } entry)
                     {
-                        liveEntries.AddFirst(entry);
                         liveKinds[(int)entry.Kind]++;
-                        if (liveEntries.Count > MostLive)
-                            liveEntries.RemoveLast();
+                        burst++;
+                        if (opened is null)
+                            AddLive(entry, burst);
+                        else if (held.Count < MostLive)
+                            held.Add(entry);
                     }
                     // Not for each of hundreds that come at once.
                     if (drawing)
@@ -511,7 +542,7 @@ else
                     drawing = true;
                     _ = Task.Delay(300, mine.Token).ContinueWith(_ => InvokeAsync(() =>
                     {
-                        drawing = false;
+                        (drawing, burst) = (false, 0);
                         StateHasChanged();
                     }), TaskContinuationOptions.OnlyOnRanToCompletion);
                 }
@@ -533,6 +564,27 @@ else
                 return;
             }
         }
+    }
+
+    /// <param name="burst">Which one it is of those that came at once.</param>
+    private void AddLive(LogEntry entry, int burst)
+    {
+        liveEntries.AddFirst(entry);
+        // If everything is highlighted, nothing is.
+        if (burst <= 20)
+            arrived.Add(entry.Cursor);
+        if (liveEntries.Count > MostLive)
+        {
+            arrived.Remove(liveEntries.Last!.Value.Cursor);
+            liveEntries.RemoveLast();
+        }
+    }
+
+    private void ReleaseHeld()
+    {
+        for (int i = 0; i < held.Count; i++)
+            AddLive(held[i], held.Count - i);
+        held.Clear();
     }
 
     private Regex? MakeMarks()

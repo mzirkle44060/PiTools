@@ -22,6 +22,9 @@ public abstract class MachineView : ComponentBase, IDisposable
     /// <summary>Whether the last reading failed.</summary>
     protected bool Failed { get; private set; }
 
+    /// <summary>Called with each new reading but the first, before it is shown.</summary>
+    protected virtual void Compare(MachineSnapshot before, MachineSnapshot now) { }
+
     protected override Task OnInitializedAsync() => ReadAsync();
 
     protected override void OnAfterRender(bool firstRender)
@@ -52,7 +55,10 @@ public abstract class MachineView : ComponentBase, IDisposable
     {
         try
         {
-            Snapshot = await Monitor.GetAsync();
+            var now = await Monitor.GetAsync();
+            if (Snapshot is not null && Snapshot != now)
+                Compare(Snapshot, now);
+            Snapshot = now;
             Failed = false;
         }
         catch (Exception ex) when (ex is CommandFailedException or IOException or UnauthorizedAccessException)

@@ -6,8 +6,8 @@
         @if (Snapshot is not null)
         {
             var (text, color) = Summary(Snapshot);
-            <span class="badge fs-6 text-bg-@color">@L[text]</span>
-            <span class="text-secondary">@L.F($"Up {HealthReader.FormatDuration(Snapshot.Uptime)}")</span>
+            <span class="badge fs-6 text-bg-@color state"><Fade Text="@L[text]" /></span>
+            <span class="text-secondary"><Fade Text="@L.F($"Up {HealthReader.FormatDuration(Snapshot.Uptime)}")" /></span>
         }
     </div>
     @if (Failed)
@@ -16,7 +16,7 @@
     }
     @foreach (var trouble in Snapshot?.Troubles ?? [])
     {
-        <div @key="trouble.Name" class="alert alert-@ServiceBadge.Color(trouble.Level) py-2 mb-2">
+        <div @key="trouble.Name" class="alert alert-@ServiceBadge.Color(trouble.Level) py-2 mb-2 appears">
             <strong>@L[trouble.Name]:</strong> @L[trouble.Value]
             @if (trouble.Advice is not null)
             {

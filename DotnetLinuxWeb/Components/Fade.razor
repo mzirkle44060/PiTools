@@ -1,0 +1,23 @@
+<span class="fade-frame">@if (before is not null)
+{<span @key="@($"before {changes}")" class="gone" aria-hidden="true">@before</span>}<span @key="changes" class="@(changes == 0 ? null : Strong ? "fresh strong" : "fresh")">@Text</span></span>
+
+@* A text that changes by itself. The old one fades out while the new one fades in, so that the change doesn't startle. *@
+@code {
+    private string? shown, before;
+    private int changes;
+
+    [Parameter, EditorRequired] public string? Text { get; set; }
+
+    /// <summary>Whether it is worth looking at. It is then highlighted for a moment.</summary>
+    [Parameter] public bool Strong { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        if (Text == shown)
+            return;
+        // Nothing to fade the first time.
+        if (shown is not null)
+            (before, changes) = (shown, changes + 1);
+        shown = Text;
+    }
+}

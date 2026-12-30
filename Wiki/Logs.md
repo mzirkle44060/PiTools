@@ -28,6 +28,8 @@ Choose **Group similar ones**. Messages that only differ in their numbers then b
 ## Watch live
 **Watch live** shows new messages as they come, with the same filters. Use it to see what happens while you plug something in or restart a service.
 
+A new message is highlighted for a moment, and the color then fades away. Open one to read it in peace: new ones wait until you close it.
+
 ## Keep the log after a restart
 Raspberry Pi OS keeps its log only in memory, to spare the SD card. After a crash or a power cut, everything from before it is gone.
 
