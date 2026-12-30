@@ -5,14 +5,14 @@ using DotnetBash;
 public static class VersionInfo
 {
     private static readonly Assembly App = typeof(VersionInfo).Assembly;
-    private static readonly Assembly[] Libraries = [typeof(BashExecutor).Assembly, typeof(ConsoleBuffer).Assembly];
+    private static readonly Assembly Library = typeof(BashExecutor).Assembly;
 
-    /// <summary>One line naming the app and its libraries, shown on every run.</summary>
-    public static string Summary => $"{Describe(App)} ({string.Join(", ", Libraries.Select(Describe))})";
+    /// <summary>One line naming the app and its library, shown on every run.</summary>
+    public static string Summary => $"{Describe(App)} ({Describe(Library)})";
 
     /// <summary>The full list for -v.</summary>
     public static string Details =>
-        string.Join(Environment.NewLine, [Describe(App), .. Libraries.Select(Describe), RuntimeInformation.FrameworkDescription]);
+        string.Join(Environment.NewLine, [Describe(App), Describe(Library), RuntimeInformation.FrameworkDescription]);
 
     // The build appends the Git commit to the version: 1.0.0+<40 characters>. Show the first 7.
     private static string Describe(Assembly assembly)

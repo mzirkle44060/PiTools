@@ -55,7 +55,6 @@ static void ConfigureConsole(IConfiguration config)
         return;
     }
 
-    ConsoleBuffer.Configuration = config;
     string consoleTitle = config["ConsoleTitle"] ?? "Dotnet Linux Utils";
     Console.Title = consoleTitle;
 
@@ -225,9 +224,6 @@ static async Task<int> EvalModuleAsync(string[] args)
             return await WebDevKitModule.ProcessModuleCommandAsync(moduleArgs);
         case "tmux-keys":
             return await TmuxKeysModule.ProcessModuleCommandAsync(moduleArgs);
-        case "cursor-test":
-            CursorTest.RunCursorTests();
-            return 0;
         default:
             ConsoleBuffer.WriteBufferLine($"Unknown module: {args[0]}");
             DisplayHelp();

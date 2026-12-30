@@ -93,8 +93,8 @@ sudo apt install ./pitools_*_arm64.deb
 To publish a release, raise the version in `Directory.Build.props`, commit and push that, and then push a tag with the same version. GitHub builds, signs and publishes it:
 
 ```powershell
-git tag v1.26.0
-git push origin v1.26.0
+git tag v1.27.0
+git push origin v1.27.0
 ```
 
 ## What is where

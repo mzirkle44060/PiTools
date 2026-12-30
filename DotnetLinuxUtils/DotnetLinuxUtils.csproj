@@ -2,7 +2,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\DotnetBash\DotnetBash.csproj" />
-    <ProjectReference Include="..\DotnetLibs\DotnetLibs.csproj" />
   </ItemGroup>
 
   <PropertyGroup>
