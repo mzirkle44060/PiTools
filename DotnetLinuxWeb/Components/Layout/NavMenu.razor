@@ -2,6 +2,11 @@
 <div class="top-row ps-3 navbar navbar-dark">
     <div class="container-fluid">
         <a class="navbar-brand" href=""><img src="icons/@(Look.Icon).svg" width="28" height="28" alt="" class="me-2" data-app-icon />@AppTitle.Name</a>
+        <AuthorizeView Roles="@Roles.Admin">
+            <NavLink class="gear" href="settings" title="Settings" aria-label="Settings">
+                <span class="bi bi-settings-nav-menu" aria-hidden="true"></span>
+            </NavLink>
+        </AuthorizeView>
     </div>
 </div>
 
@@ -26,6 +31,11 @@
                 </NavLink>
             </div>
             <div class="nav-item px-3">
+                <NavLink class="nav-link" href="pins">
+                    <span class="bi bi-pins-nav-menu" aria-hidden="true"></span> GPIO pins
+                </NavLink>
+            </div>
+            <div class="nav-item px-3">
                 <NavLink class="nav-link" href="network">
                     <span class="bi bi-network-nav-menu" aria-hidden="true"></span> Network
                 </NavLink>
@@ -43,11 +53,6 @@
             <div class="nav-item px-3">
                 <NavLink class="nav-link" href="radius-users">
                     <span class="bi bi-people-nav-menu" aria-hidden="true"></span> RADIUS users
-                </NavLink>
-            </div>
-            <div class="nav-item px-3">
-                <NavLink class="nav-link" href="pins">
-                    <span class="bi bi-pins-nav-menu" aria-hidden="true"></span> GPIO pins
                 </NavLink>
             </div>
             <div class="nav-item px-3">
@@ -78,11 +83,6 @@
             <div class="nav-item px-3">
                 <NavLink class="nav-link" href="remote">
                     <span class="bi bi-remote-nav-menu" aria-hidden="true"></span> Remote access
-                </NavLink>
-            </div>
-            <div class="nav-item px-3">
-                <NavLink class="nav-link" href="settings">
-                    <span class="bi bi-settings-nav-menu" aria-hidden="true"></span> Settings
                 </NavLink>
             </div>
         </AuthorizeView>

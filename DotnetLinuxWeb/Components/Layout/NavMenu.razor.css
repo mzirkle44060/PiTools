@@ -21,7 +21,34 @@
 }
 
 .navbar-brand {
+    margin-right: 0;
     font-size: 1.1rem;
+}
+
+.top-row ::deep .gear {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    /* Next to the button that opens the menu on a phone. */
+    margin-right: 3.75rem;
+    border-radius: 4px;
+}
+
+.top-row ::deep .gear .bi {
+    top: 0;
+    width: 1.4rem;
+    height: 1.4rem;
+    margin: 0;
+}
+
+.top-row ::deep .gear:hover {
+    background-color: rgba(255, 255, 255, 0.15);
+}
+
+.top-row ::deep .gear.active {
+    background-color: var(--menu-chosen);
 }
 
 .bi {
@@ -91,7 +118,7 @@
 }
 
 .bi-settings-nav-menu {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='white' stroke-width='1.5' stroke-linecap='round' viewBox='0 0 16 16'%3E%3Cpath d='M2 4h7M13 4h1M2 8h2M8 8h6M2 12h6M12 12h2M11 2.3v3.4M6 6.3v3.4M10 10.3v3.4'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='white' stroke-width='1.3' stroke-linejoin='round' viewBox='0 0 16 16'%3E%3Cpath d='M6.85 3.03L7.04 1.17L8.96 1.17L9.15 3.03L10.70 3.67L12.15 2.49L13.51 3.85L12.33 5.30L12.97 6.85L14.83 7.04L14.83 8.96L12.97 9.15L12.33 10.70L13.51 12.15L12.15 13.51L10.70 12.33L9.15 12.97L8.96 14.83L7.04 14.83L6.85 12.97L5.30 12.33L3.85 13.51L2.49 12.15L3.67 10.70L3.03 9.15L1.17 8.96L1.17 7.04L3.03 6.85L3.67 5.30L2.49 3.85L3.85 2.49L5.30 3.67z'/%3E%3Ccircle cx='8' cy='8' r='2.2'/%3E%3C/svg%3E");
 }
 
 .nav-item {
@@ -138,6 +165,10 @@
 }
 
 @media (min-width: 641px) {
+    .top-row ::deep .gear {
+        margin-right: 0;
+    }
+
     .navbar-toggler {
         display: none;
     }
@@ -149,5 +180,8 @@
         /* Allow sidebar to scroll for tall menus */
         height: calc(100vh - 3.5rem);
         overflow-y: auto;
+        /* The usual one is white, which stands out on a dark menu. */
+        scrollbar-width: thin;
+        scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
     }
 }

@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
     <!-- The version of every project here and of the package. Raise it for each release. -->
-    <Version>1.24.0</Version>
+    <Version>1.24.1</Version>
   </PropertyGroup>
 </Project>
