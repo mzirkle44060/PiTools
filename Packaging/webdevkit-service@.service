@@ -1,0 +1,17 @@
+# Handles one request as root: checks the admin's login, reads one log or restarts one listed service, and ends.
+[Unit]
+Description=WebDevKit service control
+CollectMode=inactive-or-failed
+
+[Service]
+ExecStart=/opt/dotnet-linux-utils/DotnetLinuxUtils answer-service
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+# Longer than the longest restart that ServiceManager waits for.
+RuntimeMaxSec=11min
+StateDirectory=dotnet-linux-utils
+StateDirectoryMode=0700
+ProtectHome=yes
+ProtectSystem=full
+PrivateTmp=yes

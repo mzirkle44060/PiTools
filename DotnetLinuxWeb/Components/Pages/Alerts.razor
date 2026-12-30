@@ -1,0 +1,175 @@
+@page "/alerts"
+@attribute [Authorize(Roles = Roles.Admin)]
+@rendermode InteractiveServer
+@inherits NetworkPage
+@inject MachineMonitor Monitor
+
+<AppTitle Page="Alerts" />
+
+<div class="d-flex align-items-center gap-3 mb-1">
+    <h1 class="h2 mb-0">Alerts</h1>
+    @if (overview is not null)
+    {
+        <span class="badge text-bg-@(overview.Settings.On ? "success" : "secondary")">@(overview.Settings.On ? "On" : "Off")</span>
+    }
+</div>
+<p class="text-secondary">An email when something goes wrong on this machine, and another when it is over.</p>
+
+<ChangeResult Busy="@Busy" Message="@Message" Failed="@Failed" />
+
+@if (overview is null)
+{
+    <p class="text-secondary">@(Message is null ? "Reading the alerts..." : "")</p>
+}
+else
+{
+    @if (overview.Settings.On && overview.Report.Check(DateTimeOffset.Now) is { } state)
+    {
+        <p class="@(state.Level == HealthLevel.Ok ? "" : "alert alert-warning")">@state.Value.</p>
+    }
+
+    <section class="card mb-3">
+        <div class="card-body">
+            <h2 class="h5">Email</h2>
+            <EditForm Model="this" OnSubmit="SaveAsync" FormName="alerts">
+                <div class="mb-3">
+                    <label class="form-label" for="to">Send to</label>
+                    <input id="to" class="form-control" required autocomplete="off" inputmode="email" autocapitalize="none" placeholder="you@example.com" @bind="to" />
+                    <div class="form-text">Several addresses are possible, separated by commas.</div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="provider">Send from an account at</label>
+                    <select id="provider" class="form-select" @bind="provider" @bind:after="ProviderChosen">
+                        @foreach (var known in Providers)
+                        {
+                            <option value="@known.Name">@known.Name</option>
+                        }
+                    </select>
+                    @if (Provider.Help is { } help)
+                    {
+                        <div class="form-text">
+                            @help
+                            @if (Provider.Link is { } link)
+                            {
+                                <a href="@link" target="_blank" rel="noopener" class="ms-1">Make one</a>
+                            }
+                        </div>
+                    }
+                </div>
+                @if (Provider.Server is null)
+                {
+                    <div class="row g-3 mb-3">
+                        <div class="col-8"><label class="form-label" for="server">Server</label><input id="server" class="form-control" required autocomplete="off" autocapitalize="none" placeholder="smtp.example.com" @bind="server" /></div>
+                        <div class="col-4"><label class="form-label" for="port">Port</label><input id="port" type="number" class="form-control" min="1" max="65535" required @bind="port" /></div>
+                        <div class="col-12"><label class="form-label" for="from">From</label><input id="from" class="form-control" autocomplete="off" inputmode="email" autocapitalize="none" placeholder="The same as the user" @bind="from" /></div>
+                    </div>
+                }
+                <div class="row g-3 mb-3">
+                    <div class="col-sm-6"><label class="form-label" for="login">@(Provider.Server is null ? "User" : "Address there")</label><input id="login" class="form-control" required autocomplete="off" inputmode="email" autocapitalize="none" @bind="user" /></div>
+                    <div class="col-sm-6"><label class="form-label" for="mail-password">@(Provider.Server is null ? "Password" : "App password")</label><input id="mail-password" type="password" class="form-control" required="@(!overview.HasPassword)" autocomplete="new-password" placeholder="@(overview.HasPassword ? "Stored. Empty keeps it" : "")" @bind="password" /></div>
+                </div>
+                <div class="form-check mb-3"><input id="warnings" type="checkbox" class="form-check-input" @bind="warnings" /><label class="form-check-label" for="warnings">Also send warnings, such as a disk that is getting full, and not only problems</label></div>
+                <button type="submit" class="btn btn-primary" disabled="@(Busy is not null)">@(overview.Settings.On ? "Save and send a test" : "Send a test and turn on")</button>
+                @if (overview.Settings.On)
+                {
+                    <button type="button" class="btn btn-outline-secondary" disabled="@(Busy is not null)" @onclick="TurnOffAsync">Turn off</button>
+                }
+            </EditForm>
+        </div>
+    </section>
+
+    <section class="card mb-3">
+        <div class="card-body">
+            <h2 class="h5">What you hear about</h2>
+            <p>Services that stop, high temperature, low voltage, full disks, worn drives, failed or missing backups, and restarts without a normal shutdown. This machine is checked every 5 minutes, and problems that stay are repeated once a day.</p>
+            <p class="text-secondary">If the whole machine is off or has no internet, it can't send anything. You hear about it once it is back.</p>
+            @if (overview.Current.Count > 0 || overview.Settings.Muted.Count > 0)
+            {
+                <h3 class="h6">Wrong now</h3>
+                <ul class="list-group">
+                    @foreach (var check in overview.Current)
+                    {
+                        <li class="list-group-item d-flex align-items-start gap-2" @key="check.Name">
+                            <span class="me-auto"><strong>@check.Name</strong>: @check.Value</span>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@(Busy is not null)" aria-label="@($"{(IsMuted(check.Name) ? "Unmute" : "Mute")} {check.Name}")" @onclick="() => MuteAsync(check.Name)">@(IsMuted(check.Name) ? "Unmute" : "Mute")</button>
+                        </li>
+                    }
+                    @foreach (string name in overview.Settings.Muted.Where(m => overview.Current.All(c => c.Name != m)))
+                    {
+                        <li class="list-group-item d-flex align-items-start gap-2" @key="name">
+                            <span class="me-auto"><strong>@name</strong>: <span class="text-secondary">muted, and fine now</span></span>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@(Busy is not null)" aria-label="@($"Unmute {name}")" @onclick="() => MuteAsync(name)">Unmute</button>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    </section>
+}
+
+@code {
+    private sealed record MailProvider(string Name, string? Server, string? Help = null, string? Link = null);
+
+    // All of them on port 587.
+    private static readonly MailProvider[] Providers =
+    [
+        new("Gmail", "smtp.gmail.com", "Needs an app password, which Google only offers with 2-Step Verification turned on.", "https://myaccount.google.com/apppasswords"),
+        new("iCloud", "smtp.mail.me.com", "Needs an app-specific password.", "https://account.apple.com"),
+        new("Yahoo", "smtp.mail.yahoo.com", "Needs an app password.", "https://login.yahoo.com/account/security"),
+        new("Another provider", null, "Outlook.com and Hotmail don't work here, because Microsoft doesn't accept passwords from programs any more. They can still receive the alerts.")
+    ];
+
+    private AlertOverview? overview;
+    private string to = "", provider = Providers[0].Name, server = "", user = "", from = "", password = "";
+    private int port = 587;
+    private bool warnings = true;
+
+    private MailProvider Provider => Providers.First(p => p.Name == provider);
+
+    protected override async Task LoadAsync()
+    {
+        if (await ReadAsync(NetworkAction.AlertStatus) is not { Alerts: { } read })
+            return;
+        // Keeps what is being typed when something else on the page was changed.
+        if (overview is null)
+            Fill(read.Settings);
+        overview = read;
+    }
+
+    private void Fill(AlertSettings settings)
+    {
+        (to, warnings) = (string.Join(", ", settings.To), settings.Warnings);
+        if (settings.Server == "")
+            return;
+        (server, port, user) = (settings.Server, settings.Port, settings.User);
+        from = settings.From == settings.User ? "" : settings.From;
+        provider = Providers.FirstOrDefault(p => p.Server == settings.Server && settings.Port == 587 && from == "")?.Name ?? Providers[^1].Name;
+    }
+
+    private void ProviderChosen() => password = "";
+
+    private bool IsMuted(string name) => overview!.Settings.Muted.Contains(name);
+
+    private async Task SaveAsync()
+    {
+        bool known = Provider.Server is not null;
+        var settings = new AlertSettings(true, Provider.Server ?? server, known ? 587 : port, user, known ? "" : from,
+            to.Split([',', ';', ' '], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries), warnings, []);
+        if (await ChangeAsync("Sending a test...", null, ticket => new NetworkRequest(ticket, NetworkAction.AlertSet, Password: password, Alerts: settings)))
+            password = "";
+        Monitor.Forget();
+    }
+
+    private async Task TurnOffAsync()
+    {
+        await ChangeAsync("Saving...", null, ticket => new NetworkRequest(ticket, NetworkAction.AlertSet, Alerts: AlertSettings.Default));
+        Monitor.Forget();
+    }
+
+    private Task MuteAsync(string name)
+    {
+        bool mute = !IsMuted(name);
+        return ChangeAsync("Saving...", mute ? $"You won't hear about {name} any more." : $"You hear about {name} again.",
+            ticket => new NetworkRequest(ticket, NetworkAction.AlertMute, Name: name, TurnOn: mute));
+    }
+}

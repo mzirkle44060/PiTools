@@ -1,0 +1,125 @@
+@page "/history"
+@rendermode InteractiveServer
+@implements IDisposable
+@inject HistoryStore Store
+@inject NavigationManager Navigation
+
+<AppTitle Page="History" />
+
+<div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+    <h1 class="h2 mb-0 me-auto">History</h1>
+    <div class="btn-group btn-group-sm" role="group" aria-label="Time">
+        @foreach (var (name, title, _) in Ranges)
+        {
+            <a class="btn btn-@(name == range.Name ? "primary" : "outline-primary")" href="history?time=@name" aria-current="@(name == range.Name ? "true" : null)">@title</a>
+        }
+    </div>
+</div>
+
+@if (minutes is null)
+{
+    <p class="text-secondary">Reading the history...</p>
+}
+else if (minutes.Count < 2)
+{
+    <p class="alert alert-info">Nothing was recorded @(range.Length.TotalHours <= 3 ? "in this time" : "yet"). This machine records its temperature, load and more once a minute while this web app runs, so come back in a few minutes.</p>
+}
+else
+{
+    <div class="charts mb-3">
+        <Chart Title="Temperature" Series="One(m => m.Temperature)" From="from" To="to" Format='v => Text($"{v:0.#} °C")' Least="10" Limit="80" LimitName="80 °C, slows down" />
+        <Chart Title="Processor" Series="One(m => m.Processor)" From="from" To="to" Format='v => Text($"{v:0.#}%")' Range="(0, 100)" />
+        <Chart Title="Memory" Series="One(m => m.Memory)" From="from" To="to" Format='v => Text($"{v:0.#}%")' Range="(0, 100)" />
+        @if (minutes.Any(m => m.Voltage is not null))
+        {
+            <Chart Title="Input voltage" Series="One(m => m.Voltage)" From="from" To="to" Format='v => Text($"{v:0.00} V")' Least="0.4" Limit="4.63" LimitName="4.63 V, too low" />
+        }
+        <Chart Title="Network" Series="network" From="from" To="to" Format='v => $"{HealthReader.FormatSize((long)v)}/s"' Least="1000" />
+        <Chart Title="Disk /" Series="One(m => m.Disk)" From="from" To="to" Format='v => Text($"{v:0.#}%")' Range="(0, 100)" />
+        @if (minutes.Any(m => m.Fan > 0))
+        {
+            <Chart Title="Fan" Series="One(m => m.Fan)" From="from" To="to" Format='v => Text($"{v:0} rpm")' Least="1000" />
+        }
+    </div>
+    <p class="small text-secondary">
+        The lines are averages, and the bands around them reach from the lowest to the highest value. Gaps are times without a recording, such as when the machine was off.
+        It keeps @((int)HistoryStore.Kept.TotalDays) days. <a href="history.csv?days=@Math.Max(1, (int)range.Length.TotalDays)" download="@($"{Environment.MachineName}-history.csv")">Download all values as a table</a>
+    </p>
+}
+
+@code {
+    private static readonly (string Name, string Title, TimeSpan Length)[] Ranges =
+    [
+        ("3h", "3 hours", TimeSpan.FromHours(3)), ("1d", "1 day", TimeSpan.FromDays(1)), ("7d", "7 days", TimeSpan.FromDays(7)),
+        ("30d", "30 days", TimeSpan.FromDays(30)), ("90d", "90 days", TimeSpan.FromDays(90))
+    ];
+
+    // Whole days over a long time. Otherwise days and nights take turns, which looks like a zigzag.
+    private int Parts => range.Length.TotalDays > 60 ? (int)range.Length.TotalDays : 180;
+
+    [SupplyParameterFromQuery(Name = "time")]
+    private string? Time { get; set; }
+
+    private readonly CancellationTokenSource stop = new();
+    private (string Name, string Title, TimeSpan Length) range = Ranges[1];
+    private IReadOnlyList<MachineMinute>? minutes;
+    private DateTimeOffset from, to;
+    private IReadOnlyList<ChartSeries> network = [];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        range = Ranges.FirstOrDefault(r => r.Name == Time, Ranges[1]);
+        await ReadAsync();
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+            _ = RefreshAsync();
+    }
+
+    private async Task ReadAsync()
+    {
+        var wanted = range;
+        var end = DateTimeOffset.Now;
+        // 90 days are more than 100,000 lines.
+        var read = await Task.Run(() => Store.Read(end - wanted.Length));
+        if (wanted != range)
+            return;
+        (minutes, from, to) = (read, end - wanted.Length, end);
+        network = [new("Received", "blue", Divide(m => m.Received)), new("Sent", "orange", Divide(m => m.Sent))];
+    }
+
+    private async Task RefreshAsync()
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(stop.Token))
+            {
+                await InvokeAsync(async () =>
+                {
+                    await ReadAsync();
+                    StateHasChanged();
+                });
+            }
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
+        {
+            // The page was closed.
+        }
+    }
+
+    private IReadOnlyList<ChartSeries> One(Func<MachineMinute, double?> select) => [new("", "blue", Divide(select))];
+
+    private IReadOnlyList<ChartPoint> Divide(Func<MachineMinute, double?> select) =>
+        ChartData.Divide(minutes!.Select(m => (m.Time, select(m))), from, to, Parts);
+
+    private static string Text(FormattableString text) => FormattableString.Invariant(text);
+
+    public void Dispose()
+    {
+        stop.Cancel();
+        stop.Dispose();
+    }
+}

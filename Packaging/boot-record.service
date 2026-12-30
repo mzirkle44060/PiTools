@@ -1,0 +1,14 @@
+# Records when this machine starts, and when it shuts down properly. Read by "health".
+[Unit]
+Description=Record of starts and shutdowns (dotnet-linux-utils)
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/opt/dotnet-linux-utils/boot-record start
+ExecStop=/opt/dotnet-linux-utils/boot-record stop
+StateDirectory=dotnet-linux-utils-boots
+StateDirectoryMode=0755
+
+[Install]
+WantedBy=multi-user.target

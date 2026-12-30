@@ -1,0 +1,81 @@
+@page "/"
+@rendermode InteractiveServer
+@inherits MachineView
+
+<AppTitle Page="Health" />
+
+<h1 class="h2 mb-3">Health</h1>
+
+@if (Snapshot is null)
+{
+    <p class="text-secondary">Reading this machine...</p>
+}
+else
+{
+    <h2 class="h5 mb-3">This machine</h2>
+    <div class="checks">
+        @foreach (var check in Snapshot.Checks.OrderBy(c => c.Percent is not null))
+        {
+            <div @key="check.Name" class="card check check-@Color(check.Level)">
+                <div class="card-body py-2 px-3">
+                    <div class="small text-secondary">@check.Name</div>
+                    <div>@check.Value</div>
+                    @if (check.Percent is double percent)
+                    {
+                        <div class="progress mt-2" role="progressbar" aria-label="@check.Name" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@Meter(percent)">
+                            <div class="progress-bar bg-@Color(check.Level)" style="width: @Meter(percent)%"></div>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+
+    <h2 class="h5 mt-4 mb-3">Services</h2>
+    @if (Snapshot.Services.Count == 0)
+    {
+        <p class="text-secondary">None of the services listed in <code>/opt/dotnet-linux-utils/configuration.json</code> are installed here. An admin can change the list under Settings.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead>
+                    <tr><th>Service</th><th>State</th><th>Up for</th><th class="text-end">Memory</th><th class="text-end">Processor</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var service in Snapshot.Services)
+                    {
+                        <tr @key="service.Name">
+                            <td>
+                                <AuthorizeView Roles="@Roles.Admin">
+                                    <Authorized><a href="services/@service.Name">@service.Name</a></Authorized>
+                                    <NotAuthorized>@service.Name</NotAuthorized>
+                                </AuthorizeView>
+                                <div class="small text-secondary">@service.Description</div>
+                            </td>
+                            <td>
+                                <ServiceBadge Service="service" />
+                                @if (service.Restarts > 0)
+                                {
+                                    <div class="small text-secondary">Restarted itself @(service.Restarts == 1 ? "once" : $"{service.Restarts} times")</div>
+                                }
+                            </td>
+                            <td>@(service.Uptime is { } uptime ? HealthReader.FormatDuration(uptime) : "–")</td>
+                            <td class="text-end">@(service.MemoryBytes is { } bytes ? HealthReader.FormatSize(bytes) : "–")</td>
+                            <td class="text-end">@(service.CpuPercent is { } cpu ? $"{Math.Round(cpu)}%" : "–")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+
+    <p class="small text-secondary">Updated at @Snapshot.ReadAt.ToString("HH:mm:ss"), and every @RefreshSeconds seconds.</p>
+}
+
+@code {
+    private static string Color(HealthLevel level) => ServiceBadge.Color(level);
+
+    private static int Meter(double percent) => (int)Math.Clamp(Math.Round(percent), 0, 100);
+}

@@ -1,0 +1,2 @@
+#!/usr/bin/env bash
+dotnet ~/Git/Linux/DotnetLinuxUtils/bin/Debug/net10.0/DotnetLinuxUtils.dll radius-users "$@"

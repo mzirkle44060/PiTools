@@ -1,0 +1,25 @@
+.checks {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+    gap: 0.75rem;
+}
+
+.check {
+    border-left-width: 0.25rem;
+}
+
+.check-success {
+    border-left-color: var(--bs-success);
+}
+
+.check-warning {
+    border-left-color: var(--bs-warning);
+}
+
+.check-danger {
+    border-left-color: var(--bs-danger);
+}
+
+.progress {
+    height: 0.4rem;
+}

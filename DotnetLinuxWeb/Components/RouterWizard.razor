@@ -1,0 +1,180 @@
+<section class="card mb-4">
+    <div class="card-body">
+        <p class="text-secondary small mb-1">Step @(Steps.IndexOf(step) + 1) of @Steps.Count</p>
+        <EditForm Model="this" OnSubmit="NextAsync" FormName="wizard">
+            @switch (step)
+            {
+                case Step.Kind:
+                    <fieldset>
+                        <legend class="h5">What should this machine be?</legend>
+                        <label class="choice @(accessPoint ? "" : "chosen")">
+                            <input type="radio" name="kind" class="form-check-input" checked="@(!accessPoint)" @onchange="() => Choose(false)" />
+                            <span><strong>Router</strong><br />
+                            Makes its own network and gives out the addresses on it. Devices share this machine's internet connection, by Wi-Fi or cable.</span>
+                        </label>
+                        <label class="choice @(accessPoint ? "chosen" : "") @(CanBeAccessPoint ? "" : "text-secondary")">
+                            <input type="radio" name="kind" class="form-check-input" checked="@accessPoint" disabled="@(!CanBeAccessPoint)" @onchange="() => Choose(true)" />
+                            <span><strong>Access point</strong><br />
+                            Adds Wi-Fi to the network you already have. Your own router keeps giving out the addresses, so every device can reach the others.
+                            @if (!CanBeAccessPoint)
+                            {
+                                <br /><em>Needs both an Ethernet and a Wi-Fi port.</em>
+                            }
+                            </span>
+                        </label>
+                    </fieldset>
+                    break;
+
+                case Step.Connection:
+                    <fieldset>
+                        <legend class="h5">@(accessPoint ? "How is it connected to your network?" : "How is it connected?")</legend>
+                        <label for="from" class="form-label">@(accessPoint ? "Cable to your network" : "The internet comes in through")</label>
+                        <select id="from" class="form-select mb-3" @bind="from" @bind:after="AvoidSamePort">
+                            @foreach (var port in Overview.Ports.Where(p => !accessPoint || !p.IsWifi))
+                            {
+                                <option value="@port.Name">@Describe(port.Name)@(port.HasInternet ? ", has internet" : ", no internet now")</option>
+                            }
+                        </select>
+                        <label for="to" class="form-label">@(accessPoint ? "Wi-Fi for the access point" : "Devices connect through")</label>
+                        <select id="to" class="form-select mb-3" @bind="to">
+                            @foreach (var port in Overview.Ports.Where(p => p.Name != from && (!accessPoint || p.IsWifi)))
+                            {
+                                <option value="@port.Name">@Describe(port.Name)@(port.IsWifi ? ": makes a Wi-Fi network" : ": a cable to a device or switch")</option>
+                            }
+                        </select>
+                        @if (!HasInternet(from))
+                        {
+                            <p class="alert alert-info">@from has no internet yet. You can finish these steps now, and plug in its cable before turning it on.</p>
+                        }
+                    </fieldset>
+                    break;
+
+                case Step.Wifi:
+                    <fieldset>
+                        <legend class="h5">The new Wi-Fi network</legend>
+                        <label for="wifi-name" class="form-label">Name</label>
+                        <input id="wifi-name" class="form-control mb-3" maxlength="32" required @bind="wifiName" />
+                        <label for="band" class="form-label">Band</label>
+                        <select id="band" class="form-select mb-3" @bind="band">
+                            <option value="5">5 GHz, faster</option>
+                            <option value="2.4">2.4 GHz, reaches further</option>
+                        </select>
+                        <div class="form-check">
+                            <input id="hidden" class="form-check-input" type="checkbox" @bind="hidden" />
+                            <label for="hidden" class="form-check-label">Hide the network</label>
+                        </div>
+                        <p class="form-text">It won't show up in lists of networks, so people have to type its name to join. This doesn't make it safer.</p>
+                        <p class="form-text">Everyone signs in with their own name and password. You add them under RADIUS users.</p>
+                    </fieldset>
+                    break;
+
+                case Step.Address:
+                    <fieldset>
+                        <legend class="h5">Its own network</legend>
+                        <label for="address" class="form-label">This machine's address there</label>
+                        <input id="address" class="form-control" required @bind="address" />
+                        <p class="form-text">The suggestion is fine unless you have a reason to change it. Devices get addresses in the same range.</p>
+                    </fieldset>
+                    break;
+
+                case Step.Review:
+                    <h2 class="h5">Is this right?</h2>
+                    <dl class="row mb-2">
+                        <dt class="col-sm-4">It will be</dt><dd class="col-sm-8">@(accessPoint ? "An access point" : "A router")</dd>
+                        <dt class="col-sm-4">@(accessPoint ? "Your network" : "Internet from")</dt><dd class="col-sm-8">@Describe(from)</dd>
+                        <dt class="col-sm-4">Devices connect through</dt><dd class="col-sm-8">@Describe(to)</dd>
+                        @if (ToWifi)
+                        {
+                            <dt class="col-sm-4">Wi-Fi network</dt><dd class="col-sm-8">@wifiName.Trim() (@band GHz@(hidden ? ", hidden" : ""))</dd>
+                        }
+                        <dt class="col-sm-4">Addresses</dt><dd class="col-sm-8">@(accessPoint ? "From your own router" : $"From this machine, {address.Trim()}")</dd>
+                    </dl>
+                    <p class="form-text">Saving doesn't turn anything on yet.</p>
+                    break;
+            }
+            <div class="d-flex gap-2 mt-3">
+                @if (step != Step.Kind)
+                {
+                    <button type="button" class="btn btn-outline-secondary" disabled="@Busy" @onclick="Back">Back</button>
+                }
+                <button type="submit" class="btn btn-primary" disabled="@Busy">@(step == Step.Review ? "Save" : "Next")</button>
+                @if (Overview.Status.Settings is not null)
+                {
+                    <button type="button" class="btn btn-link" disabled="@Busy" @onclick="OnCancel">Cancel</button>
+                }
+            </div>
+        </EditForm>
+    </div>
+</section>
+
+@code {
+    private enum Step { Kind, Connection, Wifi, Address, Review }
+
+    private Step step;
+    private bool accessPoint, hidden;
+    private string from = "", to = "", address = "", wifiName = "";
+    // Text, because a dropdown can't be bound to true or false.
+    private string band = "5";
+
+    [Parameter, EditorRequired] public required RouterOverview Overview { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback<RouterSettings> OnSave { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    /// <summary>The steps that apply to what was chosen so far.</summary>
+    private List<Step> Steps =>
+        [Step.Kind, Step.Connection, .. ToWifi ? [Step.Wifi] : Array.Empty<Step>(), .. accessPoint ? Array.Empty<Step>() : [Step.Address], Step.Review];
+
+    private bool CanBeAccessPoint => Overview.Ports.Any(p => p.IsWifi) && Overview.Ports.Any(p => !p.IsWifi);
+
+    private bool ToWifi => Overview.Ports.Any(p => p.Name == to && p.IsWifi);
+
+    protected override void OnInitialized()
+    {
+        wifiName = Environment.MachineName;
+        address = Overview.SuggestedAddress;
+        if (Overview.Status.Settings is not { } settings)
+        {
+            Choose(false);
+            return;
+        }
+        (accessPoint, hidden, from, to) = (settings.AccessPoint, settings.Hidden, settings.From, settings.To);
+        band = settings.WifiName is null || settings.FiveGigahertz ? "5" : "2.4";
+        wifiName = settings.WifiName ?? wifiName;
+        address = settings.AccessPoint ? address : settings.Address;
+    }
+
+    /// <summary>Chooses what to be, and the ports that suit it.</summary>
+    private void Choose(bool asAccessPoint)
+    {
+        accessPoint = asAccessPoint;
+        var ports = Overview.Ports;
+        from = ((accessPoint ? ports.FirstOrDefault(p => !p.IsWifi) : ports.FirstOrDefault(p => p.HasInternet)) ?? ports[0]).Name;
+        AvoidSamePort();
+    }
+
+    private void AvoidSamePort()
+    {
+        var others = Overview.Ports.Where(p => p.Name != from).ToList();
+        if (others.All(p => p.Name != to) || accessPoint && !ToWifi)
+            to = (others.FirstOrDefault(p => p.IsWifi) ?? others[0]).Name;
+    }
+
+    private void Back() => step = Steps[Steps.IndexOf(step) - 1];
+
+    private async Task NextAsync()
+    {
+        if (step != Step.Review)
+        {
+            step = Steps[Steps.IndexOf(step) + 1];
+            return;
+        }
+        await OnSave.InvokeAsync(new RouterSettings(from, to, accessPoint ? "" : address.Trim(),
+            ToWifi ? wifiName.Trim() : null, ToWifi && band == "5", accessPoint, ToWifi && hidden));
+    }
+
+    private bool HasInternet(string name) => Overview.Ports.Any(p => p.Name == name && p.HasInternet);
+
+    private string Describe(string name) => Overview.Ports.FirstOrDefault(p => p.Name == name) is { } port
+        ? $"{name} ({(port.IsWifi ? "Wi-Fi" : "Ethernet")})" : name;
+}

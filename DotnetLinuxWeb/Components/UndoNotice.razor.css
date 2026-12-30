@@ -1,0 +1,6 @@
+/* Stays in view, because there is little time to answer it. */
+.undo {
+    position: sticky;
+    top: 4.25rem;
+    z-index: 3;
+}

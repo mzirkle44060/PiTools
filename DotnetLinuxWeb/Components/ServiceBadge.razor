@@ -1,0 +1,20 @@
+<span class="badge text-bg-@Color(HealthReader.CheckService(Service).Level)">@State</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public required ServiceStatus Service { get; set; }
+
+    private string State =>
+        Service.Running ? "Running"
+        : Service.Starting ? "Starting"
+        : Service.State == "inactive" ? "Stopped"
+        : HealthReader.Capitalize(Service.State);
+
+    /// <summary>The Bootstrap color for a level.</summary>
+    public static string Color(HealthLevel level) => level switch
+    {
+        HealthLevel.Problem => "danger",
+        HealthLevel.Warning => "warning",
+        _ => "success"
+    };
+}

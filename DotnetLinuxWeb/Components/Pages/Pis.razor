@@ -1,0 +1,198 @@
+@page "/pis"
+@attribute [Authorize(Roles = Roles.Admin)]
+@rendermode InteractiveServer
+@inherits NetworkPage
+@inject MachineMonitor Monitor
+
+<AppTitle Page="All my Pis" />
+
+<h1 class="h2 mb-3">All my Pis</h1>
+
+<ChangeResult Busy="@Busy" Message="@Message" Failed="@Failed" />
+
+@if (overview is null)
+{
+    <p class="text-secondary">@(Message is null ? "Asking the others..." : "")</p>
+}
+else
+{
+    <div class="pis mb-3">
+        @if (self is not null)
+        {
+            @Card(Environment.MachineName, "This one", null, self, null, null)
+        }
+        @foreach (var other in overview.Others)
+        {
+            @Card(other.Report?.Name ?? other.Pi.Name, other.Pi.Address, $"https://{other.Pi.Address}{(other.Pi.Address.Contains(':') ? "" : $":{WebDevKitManager.HttpsPort}")}/", other.Report, other.Problem, other.Pi)
+        }
+    </div>
+
+    <section class="card mb-3">
+        <div class="card-body">
+            <h2 class="h5">Add a Pi</h2>
+            <p>It needs this web app too, in version 1.17.0 or later. Open this page on the other Pi, show its code under "Let others see this Pi", and copy it here.</p>
+            <EditForm Model="this" OnSubmit="AddAsync" FormName="add">
+                <div class="row g-3 mb-3">
+                    <div class="col-sm-5"><label class="form-label" for="address">Name or address</label><input id="address" class="form-control" required autocomplete="off" autocapitalize="none" placeholder="10.0.0.20" @bind="address" /></div>
+                    <div class="col-sm-7"><label class="form-label" for="code">Its code</label><input id="code" class="form-control font-monospace" required autocomplete="off" autocapitalize="none" spellcheck="false" @bind="code" /></div>
+                </div>
+                <button type="submit" class="btn btn-primary" disabled="@(Busy is not null)">Add</button>
+            </EditForm>
+            <p class="form-text mb-0 mt-3">If alerts are on here, you also get an email when a Pi on this page stops answering.</p>
+        </div>
+    </section>
+
+    <section class="card mb-3">
+        <div class="card-body">
+            <h2 class="h5">Let others see this Pi</h2>
+            <p>Whoever has the code can see how this machine is doing. They can't change anything with it.</p>
+            @if (shared is not null)
+            {
+                <p class="border rounded bg-body-tertiary p-2 font-monospace user-select-all text-break" id="shared">@shared</p>
+            }
+            <div class="d-flex flex-wrap gap-2">
+                @if (shared is null)
+                {
+                    <button type="button" class="btn btn-outline-primary btn-sm" disabled="@(Busy is not null)" @onclick="() => ShareAsync(false)">Show the code</button>
+                }
+                @if (overview.Shared)
+                {
+                    <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@(Busy is not null)" @onclick="() => ShareAsync(true)">Make a new code</button>
+                    <button type="button" class="btn btn-outline-danger btn-sm" disabled="@(Busy is not null)" @onclick="UnshareAsync">Stop sharing</button>
+                }
+            </div>
+            @if (overview.Shared)
+            {
+                <p class="form-text mb-0 mt-2">A new code locks out everybody with the old one.</p>
+            }
+        </div>
+    </section>
+}
+
+@code {
+    // What is worth seeing even if it is fine.
+    private static readonly string[] Shown = ["Temperature", "Memory", "Processor", "Disk /"];
+
+    private PiOverview? overview;
+    private PiReport? self;
+    private string address = "", code = "";
+    private string? shared;
+    private string? removing;
+
+    private RenderFragment Card(string name, string where, string? link, PiReport? report, string? problem, OtherPi? pi) =>
+        @<section class="card" data-pi="@name">
+            <div class="card-body">
+                @{ var troubles = report?.Checks.Where(c => c.Level != HealthLevel.Ok).ToList() ?? []; }
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <h2 class="h5 mb-0">@name</h2>
+                    <span class="badge text-bg-@(report is null || troubles.Any(t => t.Level == HealthLevel.Problem) ? "danger" : troubles.Count > 0 ? "warning" : "success")">
+                        @(report is null ? "No answer" : troubles.Count == 0 ? "All good" : troubles.Count == 1 ? troubles[0].Level.ToString() : $"{troubles.Count} troubles")
+                    </span>
+                </div>
+                <p class="small text-secondary mb-2">@where@(report is null ? "" : $", up {HealthReader.FormatDuration(report.Uptime)}, version {report.Version}")</p>
+                @if (problem is not null)
+                {
+                    <p class="text-danger mb-2">@problem</p>
+                }
+                @foreach (var trouble in troubles)
+                {
+                    <div class="alert alert-@ServiceBadge.Color(trouble.Level) py-1 px-2 mb-2 small"><strong>@trouble.Name:</strong> @trouble.Value</div>
+                }
+                @if (report is not null)
+                {
+                    <dl class="small values mb-2">
+                        @foreach (var check in report.Checks.Where(c => c.Level == HealthLevel.Ok && Shown.Contains(c.Name)))
+                        {
+                            <dt>@check.Name</dt><dd>@check.Value</dd>
+                        }
+                    </dl>
+                }
+                @if (pi is not null)
+                {
+                    <div class="d-flex flex-wrap gap-2">
+                        <a class="btn btn-outline-primary btn-sm" href="@link" target="_blank" rel="noopener">Open</a>
+                        @if (removing == pi.Id)
+                        {
+                            <button type="button" class="btn btn-danger btn-sm" disabled="@(Busy is not null)" @onclick="() => RemoveAsync(pi, name)">Remove</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => removing = null">Cancel</button>
+                        }
+                        else
+                        {
+                            <button type="button" class="btn btn-outline-danger btn-sm" disabled="@(Busy is not null)" aria-label="@($"Remove {name}")" @onclick="() => removing = pi.Id">Remove...</button>
+                        }
+                    </div>
+                }
+            </div>
+        </section>;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+        if (RendererInfo.IsInteractive)
+            _ = WatchAsync();
+    }
+
+    protected override async Task LoadAsync()
+    {
+        if (await ReadAsync(NetworkAction.PiStatus) is not { Pis: { } read })
+            return;
+        overview = read;
+        try
+        {
+            var snapshot = await Monitor.GetAsync();
+            self = new PiReport(Environment.MachineName, typeof(PiNetwork).Assembly.GetName().Version?.ToString(3) ?? "", snapshot.Uptime, false,
+                [.. snapshot.Checks, .. snapshot.Services.Select(HealthReader.CheckService)]);
+        }
+        catch (Exception ex) when (ex is CommandFailedException or IOException or UnauthorizedAccessException)
+        {
+            // The header at the top says so.
+        }
+    }
+
+    /// <summary>Asks the others again now and then.</summary>
+    private async Task WatchAsync()
+    {
+        try
+        {
+            while (true)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(30), Closed);
+                if (Busy is null)
+                    await LoadAsync();
+                StateHasChanged();
+            }
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
+        {
+            // The page was closed.
+        }
+    }
+
+    private async Task AddAsync()
+    {
+        if (await ChangeAsync("Asking it...", null, ticket => new NetworkRequest(ticket, NetworkAction.PiAdd, Name: address, Password: code)))
+            address = code = "";
+    }
+
+    private async Task RemoveAsync(OtherPi pi, string name)
+    {
+        removing = null;
+        await ChangeAsync("Removing it...", $"{name} was removed from this page.", ticket => new NetworkRequest(ticket, NetworkAction.PiRemove, Name: pi.Id));
+    }
+
+    private async Task ShareAsync(bool renew)
+    {
+        string? text = null;
+        // Not shown as a message, which would stay in view above everything.
+        if (await ChangeAsync("One moment...", null, ticket => new NetworkRequest(ticket, NetworkAction.PiShare, TurnOn: renew), reply => text = reply.Done ? reply.Text : null))
+            shared = text;
+        if (text is not null)
+            ClearMessage();
+    }
+
+    private async Task UnshareAsync()
+    {
+        shared = null;
+        await ChangeAsync("One moment...", "Nobody else can see this machine any more.", ticket => new NetworkRequest(ticket, NetworkAction.PiUnshare));
+    }
+}

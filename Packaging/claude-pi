@@ -1,0 +1,18 @@
+#!/bin/bash
+# Starts Claude Code with this machine's guide and rules. Everything else is in ClaudeModule.
+# "claude-pi -c" carries on with the last conversation.
+APP=/opt/dotnet-linux-utils
+case "${1-}" in
+    '' | -c | --continue)
+        "$APP/DotnetLinuxUtils" claude-pi prepare || exit
+        settings=$("$APP/DotnetLinuxUtils" claude-pi settings 2>/dev/null) || exit
+        # Its own folder, because Claude may read everything in the folder it starts in without asking.
+        cd "$HOME/claude" || exit
+        # "bin" holds a sudo that asks for your password in a box of its own.
+        PATH="$APP/claude/bin:$PATH" SUDO_ASKPASS="$APP/claude/ask-password" DOTNET_LINUX_UTILS_QUIET=1 \
+            exec claude --settings "$settings" --append-system-prompt-file "$APP/claude/guide.md" "$@"
+        ;;
+    *)
+        exec "$APP/DotnetLinuxUtils" claude-pi "$@"
+        ;;
+esac

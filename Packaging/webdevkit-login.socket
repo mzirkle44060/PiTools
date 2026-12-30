@@ -1,0 +1,12 @@
+# Where the web app asks whether a login is right. Only the web app can connect.
+[Unit]
+Description=WebDevKit login check
+PartOf=webdevkit.service
+
+[Socket]
+ListenStream=/run/webdevkit-login.sock
+SocketGroup=webdevkit
+SocketMode=0660
+Accept=yes
+# Each wrong password takes about two seconds, so this also limits how fast passwords can be guessed.
+MaxConnections=4

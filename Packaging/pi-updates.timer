@@ -1,0 +1,12 @@
+# Turned on by the Updates page.
+[Unit]
+Description=Look for updates every day (dotnet-linux-utils)
+
+[Timer]
+OnCalendar=*-*-* 06:00:00
+# Not every machine in the world at once.
+RandomizedDelaySec=1h
+Persistent=yes
+
+[Install]
+WantedBy=timers.target

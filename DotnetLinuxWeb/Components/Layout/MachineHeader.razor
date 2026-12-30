@@ -1,0 +1,40 @@
+@inherits MachineView
+
+<header class="mb-4">
+    <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+        <a href="/" class="h2 mb-0 text-reset text-decoration-none">@Environment.MachineName</a>
+        @if (Snapshot is not null)
+        {
+            var (text, color) = Summary(Snapshot);
+            <span class="badge fs-6 text-bg-@color">@text</span>
+            <span class="text-secondary">Up @HealthReader.FormatDuration(Snapshot.Uptime)</span>
+        }
+    </div>
+    @if (Failed)
+    {
+        <p class="alert alert-danger py-2 mb-2" role="alert">This machine couldn't be read just now. Trying again shortly.</p>
+    }
+    @foreach (var trouble in Snapshot?.Troubles ?? [])
+    {
+        <div @key="trouble.Name" class="alert alert-@ServiceBadge.Color(trouble.Level) py-2 mb-2">
+            <strong>@trouble.Name:</strong> @trouble.Value
+            @if (trouble.Advice is not null)
+            {
+                <div class="small">@trouble.Advice</div>
+            }
+        </div>
+    }
+</header>
+
+@code {
+    private static (string Text, string Color) Summary(MachineSnapshot snapshot)
+    {
+        int problems = snapshot.Troubles.Count(c => c.Level == HealthLevel.Problem);
+        int warnings = snapshot.Troubles.Count(c => c.Level == HealthLevel.Warning);
+        return problems > 0 ? (Count(problems, "problem"), "danger")
+            : warnings > 0 ? (Count(warnings, "warning"), "warning")
+            : ("All good", "success");
+    }
+
+    private static string Count(int number, string noun) => $"{number} {noun}{(number == 1 ? "" : "s")}";
+}

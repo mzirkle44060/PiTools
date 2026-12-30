@@ -1,0 +1,14 @@
+.choice {
+    display: flex;
+    gap: 0.75rem;
+    padding: 1rem;
+    margin-bottom: 0.75rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius);
+    cursor: pointer;
+}
+
+.choice.chosen {
+    border-color: var(--bs-primary);
+    background-color: var(--bs-primary-bg-subtle);
+}

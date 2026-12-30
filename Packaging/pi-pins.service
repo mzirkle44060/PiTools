@@ -1,0 +1,11 @@
+# Sets the GPIO pins that should stay the same after a restart. Turned on by "pins" and the GPIO pins page when there are any.
+[Unit]
+Description=GPIO pins of this machine (dotnet-linux-utils)
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/opt/dotnet-linux-utils/DotnetLinuxUtils run-pins
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,10 @@
+# Checks this machine and sends an email if there is news. Started by pi-alerts.timer.
+[Unit]
+Description=Email alerts of this machine (dotnet-linux-utils)
+After=network.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/dotnet-linux-utils/DotnetLinuxUtils run-alerts
+TimeoutStartSec=5min
+Nice=10

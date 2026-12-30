@@ -1,0 +1,22 @@
+# Handles one request as root: checks the admin's login, does the one thing that was asked, and ends.
+[Unit]
+Description=WebDevKit network and settings control
+CollectMode=inactive-or-failed
+
+[Service]
+ExecStart=/opt/dotnet-linux-utils/DotnetLinuxUtils answer-network
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+# Docker's settings are there.
+Environment=HOME=/root
+# Longer than NetworkHelper gives any request.
+RuntimeMaxSec=6min
+StateDirectory=dotnet-linux-utils
+StateDirectoryMode=0700
+# No ProtectHome: the keys that may log in with SSH are in people's home folders.
+# Not "full": the settings of NetworkManager, FreeRADIUS and the router are in /etc.
+ProtectSystem=yes
+# The fan's settings are in config.txt.
+ReadWritePaths=-/boot/firmware
+# No PrivateTmp: hostapd answers hostapd_cli through a socket in /tmp.

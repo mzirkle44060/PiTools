@@ -1,0 +1,102 @@
+.layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    align-items: start;
+}
+
+@media (min-width: 1100px) {
+    .layout {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+}
+
+.header-pins {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 0.25rem;
+}
+
+.pin {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    min-height: 2.1rem;
+    padding: 0.1rem 0.15rem;
+    border: 0;
+    border-radius: 1rem;
+    background: none;
+    color: inherit;
+    text-align: right;
+}
+
+.pin .text {
+    flex: 1;
+    min-width: 0;
+    line-height: 1.1;
+}
+
+.pin.right {
+    flex-direction: row-reverse;
+    text-align: left;
+}
+
+.detail {
+    display: inline-block;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    font-size: 0.85em;
+    color: var(--bs-secondary-color);
+}
+
+button.pin:hover {
+    background: var(--bs-tertiary-bg);
+}
+
+button.pin.selected {
+    background: var(--bs-primary-bg-subtle);
+}
+
+.dot {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 1.7rem;
+    height: 1.7rem;
+    border: 2px solid var(--bs-border-color);
+    border-radius: 50%;
+    font-size: 0.75rem;
+}
+
+.dot.high { background: #198754; border-color: #198754; color: white; }
+.dot.low { background: #cfe2ff; border-color: #6ea8fe; color: #052c65; }
+.dot.five { background: #dc3545; border-color: #dc3545; color: white; }
+.dot.three { background: #fd7e14; border-color: #fd7e14; color: black; }
+.dot.ground { background: #343a40; border-color: #343a40; color: white; }
+
+.legend .dot {
+    width: 0.9rem;
+    height: 0.9rem;
+    margin-left: 0.6rem;
+    vertical-align: -0.1rem;
+}
+
+.legend .dot:first-child {
+    margin-left: 0;
+}
+
+/* On a phone, beside the pins is below all of them. */
+@media (max-width: 1099.98px) {
+    .chosen {
+        position: fixed;
+        inset: auto 0 0 0;
+        z-index: 5;
+        max-height: 65vh;
+        margin: 0 !important;
+        overflow-y: auto;
+        border-radius: 0.75rem 0.75rem 0 0;
+        box-shadow: 0 -0.25rem 1rem rgb(0 0 0 / 0.25);
+    }
+}

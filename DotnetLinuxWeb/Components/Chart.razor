@@ -1,0 +1,202 @@
+@using System.Globalization
+@using System.Text
+@implements IAsyncDisposable
+@inject IJSRuntime Script
+
+<section class="card h-100 chart" @ref="element">
+    <div class="card-body">
+        <div class="d-flex flex-wrap align-items-baseline gap-2">
+            <h2 class="h6 mb-0 me-auto">@Title</h2>
+            @if (Series.Count > 1)
+            {
+                @foreach (var series in Series)
+                {
+                    <span class="small"><span class="key @series.Color"></span> @series.Name</span>
+                }
+            }
+        </div>
+        <p class="small text-secondary mb-2">@Summary</p>
+        <div class="frame" tabindex="0" role="img" aria-label="@($"{Title}. {Summary}. Use the arrow keys to read values.")"
+             data-times="@string.Join('|', Series[0].Points.Select(p => p.Time.ToLocalTime().ToString("ddd MMM d, HH:mm", CultureInfo.InvariantCulture)))">
+            <div class="scale" aria-hidden="true">
+                @foreach (double tick in Ticks)
+                {
+                    <span style="@Css($"bottom:{100 * Height(tick):0.##}%")">@Format(tick)</span>
+                }
+            </div>
+            <div class="plot">
+                <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
+                    @foreach (double tick in Ticks)
+                    {
+                        <line class="grid" x1="0" x2="1000" y1="@Y(tick)" y2="@Y(tick)" />
+                    }
+                    @foreach (var series in Series)
+                    {
+                        <path class="band @series.Color" d="@Band(series)" />
+                    }
+                    @if (ShowsLimit)
+                    {
+                        <line class="limit" x1="0" x2="1000" y1="@Y(Limit!.Value)" y2="@Y(Limit!.Value)" />
+                    }
+                    @foreach (var series in Series)
+                    {
+                        <path class="line @series.Color" d="@Line(series)" />
+                    }
+                </svg>
+                @if (ShowsLimit)
+                {
+                    <span class="limit-name" style="@Css($"bottom:{100 * Height(Limit!.Value):0.##}%")">@LimitName</span>
+                }
+                <div class="cross" hidden></div>
+                <div class="tip" hidden role="status"></div>
+                @foreach (var series in Series)
+                {
+                    <span hidden class="values" data-name="@(Series.Count > 1 ? series.Name : "")" data-color="@series.Color"
+                          data-values="@string.Join('|', series.Points.Select(Describe))"></span>
+                }
+            </div>
+            <div class="times" aria-hidden="true">
+                @foreach (var time in ChartData.Times(From, To))
+                {
+                    double at = (time - From) / (To - From);
+                    @if (at is > 0.03 and < 0.97)
+                    {
+                        <span style="@Css($"left:{100 * at:0.##}%")">@time.ToLocalTime().ToString((To - From).TotalHours <= 25 ? "HH:mm" : "MMM d", CultureInfo.InvariantCulture)</span>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<ChartSeries> Series { get; set; } = [];
+    [Parameter, EditorRequired] public DateTimeOffset From { get; set; }
+    [Parameter, EditorRequired] public DateTimeOffset To { get; set; }
+    [Parameter, EditorRequired] public Func<double, string> Format { get; set; } = default!;
+
+    /// <summary>Where the axis starts and ends, if it shouldn't depend on the values.</summary>
+    [Parameter] public (double Low, double High)? Range { get; set; }
+
+    /// <summary>See <see cref="ChartData.Ticks"/>.</summary>
+    [Parameter] public double Least { get; set; } = 1;
+
+    /// <summary>A value that means trouble. Only shown if the axis reaches it.</summary>
+    [Parameter] public double? Limit { get; set; }
+    [Parameter] public string LimitName { get; set; } = "";
+
+    private ElementReference element;
+    private IJSObjectReference? module;
+    private IReadOnlyList<double> Ticks = [];
+
+    private bool ShowsLimit => Limit is double limit && limit >= Ticks[0] && limit <= Ticks[^1];
+
+    private string Summary
+    {
+        get
+        {
+            return string.Join(". ", Series.Select(s =>
+            {
+                var points = s.Points.Where(p => p.Average is not null).ToList();
+                if (points.Count == 0)
+                    return "Nothing was recorded";
+                string name = Series.Count > 1 ? $"{s.Name} " : "";
+                return $"{name}{Format(points.Min(p => p.Low!.Value))} to {Format(points.Max(p => p.High!.Value))}, {Format(points.Average(p => p.Average!.Value))} on average";
+            }));
+        }
+    }
+
+    protected override void OnParametersSet()
+    {
+        var points = Series.SelectMany(s => s.Points).Where(p => p.Average is not null).ToList();
+        Ticks = Range is { } range ? ChartData.Ticks(range.Low, range.High, 0)
+            : points.Count == 0 ? ChartData.Ticks(0, Least, Least)
+            : ChartData.Ticks(points.Min(p => p.Low!.Value), points.Max(p => p.High!.Value), Least);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+        try
+        {
+            module = await Script.InvokeAsync<IJSObjectReference>("import", $"./{Assets["Components/Chart.razor.js"]}");
+            await module.InvokeVoidAsync("start", element);
+        }
+        catch (JSDisconnectedException)
+        {
+            // The page was closed.
+        }
+    }
+
+    private double Height(double value) => (value - Ticks[0]) / (Ticks[^1] - Ticks[0]);
+
+    private string Y(double value) => Css($"{1000 - 1000 * Height(value):0.#}");
+
+    private string X(int index, ChartSeries series) => Css($"{1000 * (index + 0.5) / series.Points.Count:0.#}");
+
+    private string Describe(ChartPoint point) => point.Average is not double average ? ""
+        : Format(point.Low!.Value) == Format(point.High!.Value) ? Format(average) : $"{Format(average)} ({Format(point.Low.Value)} to {Format(point.High.Value)})";
+
+    /// <summary>Returns the parts of a series without gaps, as the numbers of their points.</summary>
+    private static IEnumerable<List<int>> Parts(ChartSeries series)
+    {
+        var part = new List<int>();
+        // Longer than one missing minute, because the recording isn't exactly on time.
+        int missing = 0;
+        for (int i = 0; i < series.Points.Count; i++)
+        {
+            if (series.Points[i].Average is not null)
+            {
+                part.Add(i);
+                missing = 0;
+            }
+            else if (part.Count > 0 && ++missing > 1)
+            {
+                yield return part;
+                part = [];
+                missing = 0;
+            }
+        }
+        if (part.Count > 0)
+            yield return part;
+    }
+
+    private string Line(ChartSeries series)
+    {
+        var path = new StringBuilder();
+        foreach (var part in Parts(series))
+        {
+            path.Append('M').AppendJoin('L', part.Select(i => $"{X(i, series)} {Y(series.Points[i].Average!.Value)}"));
+            // A line needs two ends to be seen.
+            if (part.Count == 1)
+                path.Append("h0.1");
+        }
+        return path.ToString();
+    }
+
+    private string Band(ChartSeries series)
+    {
+        var path = new StringBuilder();
+        foreach (var part in Parts(series).Where(p => p.Count > 1))
+            path.Append('M').AppendJoin('L', part.Select(i => $"{X(i, series)} {Y(series.Points[i].High!.Value)}")
+                .Concat(part.AsEnumerable().Reverse().Select(i => $"{X(i, series)} {Y(series.Points[i].Low!.Value)}"))).Append('Z');
+        return path.ToString();
+    }
+
+    private static string Css(FormattableString text) => FormattableString.Invariant(text);
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (module is not null)
+                await module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // The page was closed.
+        }
+    }
+}

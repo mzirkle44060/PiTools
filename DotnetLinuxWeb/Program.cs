@@ -1,0 +1,127 @@
+using DotnetBash;
+using DotnetLinuxWeb.Accounts;
+using DotnetLinuxWeb.Components;
+using DotnetLinuxWeb.Machine;
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// systemd sets this when the app runs as the WebDevKit service. See Packaging/webdevkit.service.
+string? stateFolder = Environment.GetEnvironmentVariable("STATE_DIRECTORY");
+if (stateFolder is not null && OperatingSystem.IsLinux())
+{
+    var certificate = WebCertificate.LoadOrCreate(stateFolder);
+    builder.WebHost.ConfigureKestrel(options =>
+    {
+        options.ListenAnyIP(WebDevKitManager.HttpPort);
+        options.ListenAnyIP(WebDevKitManager.HttpsPort, listen => listen.UseHttps(certificate));
+    });
+    builder.Services.AddHttpsRedirection(options => options.HttpsPort = WebDevKitManager.HttpsPort);
+}
+
+// Add services to the container.
+builder.Services.AddRazorComponents()
+    .AddInteractiveServerComponents();
+
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.Cookie.Name = "webdevkit";
+        options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+        options.Cookie.SameSite = SameSiteMode.Strict;
+        options.LoginPath = "/login";
+        options.AccessDeniedPath = "/login";
+        // The same time as an admin's ticket, and not extended by use, so that the two end together.
+        options.ExpireTimeSpan = OperatingSystem.IsLinux() ? SystemLogin.Lifetime : TimeSpan.FromHours(8);
+        options.SlidingExpiration = false;
+    });
+// Every page needs a login unless it says [AllowAnonymous].
+builder.Services.AddAuthorizationBuilder()
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+builder.Services.AddCascadingAuthenticationState();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<LoginGuard>();
+
+// The settings that the command line utilities use too, one folder up in the package.
+builder.Configuration.AddJsonFile(
+    Path.Combine(AppContext.BaseDirectory, "..", "configuration.json"), optional: true, reloadOnChange: true);
+
+builder.Services.AddSingleton<MachineMonitor>();
+if (builder.Environment.IsDevelopment() && !OperatingSystem.IsLinux())
+{
+    builder.Services.AddSingleton<IAccountChecker, DevelopmentAccountChecker>();
+    builder.Services.AddSingleton<IMachineReader, SampleMachineReader>();
+    builder.Services.AddSingleton<IServiceControl, SampleServiceControl>();
+    builder.Services.AddSingleton<INetworkControl, SampleNetworkControl>();
+    builder.Services.AddSingleton<IBackupControl, SampleBackupControl>();
+    builder.Services.AddSingleton(SampleHistory.Make());
+}
+else
+{
+    builder.Services.AddSingleton<IAccountChecker, SystemAccountChecker>();
+    builder.Services.AddSingleton<ICommandRunner, BashExecutor>();
+    builder.Services.AddSingleton<IMachineReader, SystemMachineReader>();
+    builder.Services.AddSingleton<IServiceControl, SystemServiceControl>();
+    builder.Services.AddSingleton<INetworkControl, SystemNetworkControl>();
+    builder.Services.AddSingleton<IBackupControl, SystemBackupControl>();
+    builder.Services.AddSingleton(new HistoryStore(stateFolder is null
+        ? Path.Combine(Path.GetTempPath(), "webdevkit-history") : Path.Combine(stateFolder, "history")));
+    builder.Services.AddHostedService<HistoryRecorder>();
+}
+
+var app = builder.Build();
+
+// Configure the HTTP request pipeline.
+if (!app.Environment.IsDevelopment())
+{
+    app.UseExceptionHandler("/Error", createScopeForErrors: true);
+}
+app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
+app.UseHttpsRedirection();
+
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseAntiforgery();
+
+app.MapStaticAssets().AllowAnonymous();
+app.MapRazorComponents<App>()
+    .AddInteractiveServerRenderMode();
+
+// What people install on their devices so that they only trust the router's own Wi-Fi network. Holds no secrets.
+app.MapGet("/router/certificate", IResult () => File.Exists(RouterManager.CertificatePath)
+    ? TypedResults.PhysicalFile(RouterManager.CertificatePath, "application/x-x509-ca-cert", "router-ca.crt")
+    : TypedResults.NotFound());
+
+// Answers other Pis that have this one's code. See PiNetwork.
+app.MapGet(PiNetwork.Path, async Task<IResult> (HttpContext context, MachineMonitor monitor) =>
+{
+    var answer = await PiNetwork.AnswerAsync(context.Request.Headers[PiNetwork.NonceHeader], context.Request.Headers[PiNetwork.ProofHeader], async () =>
+    {
+        var snapshot = await monitor.GetAsync();
+        return new PiReport(Environment.MachineName, typeof(PiNetwork).Assembly.GetName().Version?.ToString(3) ?? "", snapshot.Uptime,
+            AlertReport.Read().On, [.. snapshot.Checks, .. snapshot.Services.Select(HealthReader.CheckService)]);
+    });
+    if (answer is not var (body, proof))
+        return TypedResults.StatusCode(StatusCodes.Status403Forbidden);
+    context.Response.Headers[PiNetwork.ProofHeader] = proof;
+    return TypedResults.Text(body, "application/json");
+}).AllowAnonymous().DisableHttpMetrics();
+
+// All values behind the graphs, for a spreadsheet.
+app.MapGet("/history.csv", IResult (HistoryStore history, int? days) =>
+{
+    var minutes = history.Read(DateTimeOffset.Now.AddDays(-Math.Clamp(days ?? 1, 1, (int)HistoryStore.Kept.TotalDays)));
+    var lines = minutes.Select(m => $"{m.Time.ToLocalTime():yyyy-MM-dd HH:mm:ss}{HistoryStore.Format(m)[HistoryStore.Format(m).IndexOf(',')..]}");
+    return TypedResults.Text(string.Join("\r\n",
+        lines.Prepend("Time,Temperature (C),Processor (%),Memory (%),Input voltage (V),Disk (%),Fan (rpm),Received (B/s),Sent (B/s)")), "text/csv");
+});
+
+// The token proves that the request comes from this app's own button, so that other sites can't log people out.
+app.MapPost("/logout", async Task<IResult> (HttpContext context, IAntiforgery antiforgery) =>
+    await antiforgery.IsRequestValidAsync(context)
+        ? TypedResults.SignOut(new() { RedirectUri = "/login" }, [CookieAuthenticationDefaults.AuthenticationScheme])
+        : TypedResults.BadRequest());
+
+app.Run();

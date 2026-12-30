@@ -1,0 +1,8 @@
+<PageTitle>@($"{Page} - {Environment.MachineName} - {Name}")</PageTitle>
+
+@code {
+    /// <summary>What the app is called everywhere.</summary>
+    public const string Name = ".Net PI Utilities";
+
+    [Parameter, EditorRequired] public required string Page { get; set; }
+}

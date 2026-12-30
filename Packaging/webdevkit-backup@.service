@@ -1,0 +1,20 @@
+# Handles one request as root: checks the admin's login, does the one thing that was asked, and ends.
+# The backup itself runs in pi-backup.service.
+[Unit]
+Description=WebDevKit backup control
+CollectMode=inactive-or-failed
+
+[Service]
+ExecStart=/opt/dotnet-linux-utils/DotnetLinuxUtils answer-backup
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+# rclone and restic need to know where root's home is.
+Environment=HOME=/root
+# Longer than BackupHelper gives any request.
+RuntimeMaxSec=11min
+StateDirectory=dotnet-linux-utils
+StateDirectoryMode=0700
+# Not "full": the backup settings are in /etc.
+ProtectSystem=yes
+PrivateTmp=yes

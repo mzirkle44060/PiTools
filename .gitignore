@@ -55,3 +55,12 @@ CodeCoverage/
 *.VisualState.xml
 TestResult.xml
 nunit-*.xml
+
+# PiTools
+# The Linux commands are in Bin, which the rules above would leave out.
+!/Bin/
+.vs/
+/dist/
+
+# Notes with keys or passwords. These must never reach GitHub.
+*[Kk]eys*.txt

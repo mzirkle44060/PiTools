@@ -1,0 +1,103 @@
+#!/bin/bash
+# Opens a tmux session with htop, the live system log and a shell.
+# "login-screen on" makes it open at every SSH login for the current user.
+# "login-screen claude on" adds a pane with Claude under htop.
+
+SESSION=default_session
+WINDOW='HAL 2000'
+BASHRC="$HOME/.bashrc"
+BEGIN='# >>> login-screen >>>'
+END='# <<< login-screen <<<'
+# Exists while Claude has a pane.
+CLAUDE="$HOME/.config/dotnet-linux-utils/claude-pane"
+
+open_screen() {
+    if [ -n "$TMUX" ]; then
+        echo "Already inside tmux." >&2
+        return 1
+    fi
+
+    if ! tmux has-session -t "=$SESSION" 2>/dev/null; then
+        # Window 0 is a plain shell, window 1 the screen itself.
+        tmux new-session -d -s "$SESSION" -x "$(tput cols)" -y "$(tput lines)" || return 1
+        local top log
+        top=$(tmux new-window -P -F '#{pane_id}' -t "=$SESSION:" -n "$WINDOW") &&
+            log=$(tmux split-window -h -l 70% -P -F '#{pane_id}' -t "$top") &&
+            tmux split-window -v -l 65% -t "$log" &&
+            tmux send-keys -t "$top" htop Enter &&
+            tmux send-keys -t "$log" 'journalctl -f' Enter
+        [ -e "$CLAUDE" ] && [ -n "$top" ] && add_claude_pane "$top"
+    fi
+    tmux attach-session -t "=$SESSION"
+}
+
+# Splits the pane with htop, given as $1.
+add_claude_pane() {
+    local pane
+    # -d leaves the cursor where it is.
+    pane=$(tmux split-window -d -v -l 55% -P -F '#{pane_id}' -t "$1") &&
+        tmux set-option -p -t "$pane" @claude yes &&
+        tmux send-keys -t "$pane" claude-pi Enter
+}
+
+claude_on() {
+    mkdir -p "${CLAUDE%/*}" && touch "$CLAUDE" || return
+    # Also in the screen that is open now, unless it is there already.
+    local panes top
+    panes=$(tmux list-panes -s -t "=$SESSION" -F '#{pane_id} #{pane_current_command} #{@claude}' 2>/dev/null)
+    top=$(awk '$2 == "htop" { print $1; exit }' <<<"$panes")
+    if ! grep -q ' yes$' <<<"$panes" && [ -n "$top" ]; then
+        add_claude_pane "$top"
+    fi
+    echo "Claude has a pane under htop, here and at every login."
+}
+
+claude_off() {
+    rm -f "$CLAUDE"
+    echo "Claude's pane won't open any more. Close the one that is open with /exit, and then exit."
+}
+
+turn_on() {
+    if grep -qsF "$BEGIN" "$BASHRC"; then
+        echo "The login screen is already on."
+        return
+    fi
+    # An older hand-made setup would run first, or start everything twice.
+    local old
+    old=$(grep -nsE '^[^#]*(tmux (new|attach)|Scripts/(experience|tmux)\.sh)' "$BASHRC" "$HOME/.profile" "$HOME/.bash_profile")
+    if [ -n "$old" ]; then
+        printf 'Remove your existing startup lines first, then run this again:\n%s\n' "$old" >&2
+        return 1
+    fi
+
+    # Only for interactive SSH logins, so scp and "ssh host command" are unaffected.
+    # If the screen can't start, the login carries on as a normal shell.
+    cat >> "$BASHRC" <<EOF
+
+$BEGIN
+if [[ \$- == *i* && -n \$SSH_TTY && -z \$TMUX ]] && command -v login-screen >/dev/null; then
+    login-screen && exit
+fi
+$END
+EOF
+    echo "The login screen is on. It opens at your next SSH login."
+}
+
+turn_off() {
+    sed -i --follow-symlinks "/^$BEGIN\$/,/^$END\$/d" "$BASHRC"
+    echo "The login screen is off."
+}
+
+case "${1-}" in
+    '') open_screen ;;
+    on) turn_on ;;
+    off) turn_off ;;
+    claude)
+        case "${2-}" in
+            on) claude_on ;;
+            off) claude_off ;;
+            *) echo "Usage: login-screen claude on|off   Gives Claude a pane under htop."; exit 1 ;;
+        esac
+        ;;
+    *) echo "Usage: login-screen [on|off|claude on|claude off]   With no argument, opens the screen now."; [ "$1" = --help ] ;;
+esac

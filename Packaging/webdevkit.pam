@@ -1,0 +1,7 @@
+# Who may log in to the WebDevKit web app: people's own accounts, with the machine's usual rules.
+# Leaves out root and the accounts of services.
+auth     required   pam_succeed_if.so quiet uid >= 1000
+auth     required   pam_shells.so
+@include common-auth
+account  required   pam_nologin.so
+@include common-account

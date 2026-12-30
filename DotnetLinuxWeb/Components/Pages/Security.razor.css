@@ -1,0 +1,16 @@
+.who {
+    min-width: 9rem;
+}
+
+.port {
+    width: 7rem;
+}
+
+.hint {
+    max-width: 32rem;
+}
+
+.list {
+    max-height: 22rem;
+    overflow-y: auto;
+}

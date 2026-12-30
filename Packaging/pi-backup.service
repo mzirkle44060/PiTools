@@ -1,0 +1,16 @@
+# Makes a backup. Set up on the Backups page. Started by pi-backup.timer, or with: sudo backup run
+[Unit]
+Description=Backup of this machine (dotnet-linux-utils)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/dotnet-linux-utils/DotnetLinuxUtils run-backup
+Environment=HOME=/root
+# The first one can take hours.
+TimeoutStartSec=infinity
+# Stays out of the way of everything else that this machine does.
+Nice=19
+CPUWeight=20
+IOSchedulingClass=idle

@@ -1,0 +1,29 @@
+# Hosts the DotnetLinuxWeb app. Turn it on and off with the "webdevkit" command.
+[Unit]
+Description=WebDevKit web app (dotnet-linux-utils)
+Requires=webdevkit-login.socket webdevkit-service.socket webdevkit-network.socket webdevkit-backup.socket
+After=network.target webdevkit-login.socket webdevkit-service.socket webdevkit-network.socket webdevkit-backup.socket
+
+[Service]
+WorkingDirectory=/opt/dotnet-linux-utils/web
+ExecStart=/opt/dotnet-linux-utils/web/DotnetLinuxWeb
+# Holds its certificate, and the keys that protect logins, so that both survive a restart.
+StateDirectory=webdevkit
+Environment=HOME=/var/lib/webdevkit
+Restart=on-failure
+RestartSec=5
+
+# A web app that a whole network can reach gets its own powerless user, and can write nowhere else.
+User=webdevkit
+# Lets it read the Pi's power and temperature sensors, and no other device.
+SupplementaryGroups=video
+DevicePolicy=closed
+DeviceAllow=/dev/vcio_gencmd rw
+DeviceAllow=/dev/vcio rw
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

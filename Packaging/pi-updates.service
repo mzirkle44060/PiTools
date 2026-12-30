@@ -1,0 +1,11 @@
+# Looks for updates, without installing any. Started by pi-updates.timer.
+[Unit]
+Description=Look for updates (dotnet-linux-utils)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/dotnet-linux-utils/DotnetLinuxUtils run-update-check
+TimeoutStartSec=10min
+Nice=10

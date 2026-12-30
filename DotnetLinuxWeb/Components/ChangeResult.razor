@@ -1,0 +1,14 @@
+@if (Busy is not null)
+{
+    <p class="alert alert-info" role="status">@Busy</p>
+}
+@if (Message is not null)
+{
+    <p class="alert alert-@(Failed ? "danger" : "success") message" role="alert">@Message</p>
+}
+
+@code {
+    [Parameter, EditorRequired] public string? Busy { get; set; }
+    [Parameter, EditorRequired] public string? Message { get; set; }
+    [Parameter, EditorRequired] public bool Failed { get; set; }
+}

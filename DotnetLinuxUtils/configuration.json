@@ -1,0 +1,5 @@
+{
+    "RadiusUsersFilePath": "/etc/freeradius/3.0/users",
+    //The services that "services" and "health" show. Ones that aren't installed are skipped by "health".
+   "Services": [ "mongod", "rabbitmq-server", "influxdb", "freeradius", "cron" ]
+}

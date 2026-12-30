@@ -1,0 +1,14 @@
+.command {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    user-select: all;
+}
+
+.number {
+    width: 5.5rem;
+}
+
+.entries {
+    max-height: 26rem;
+    overflow-y: auto;
+}

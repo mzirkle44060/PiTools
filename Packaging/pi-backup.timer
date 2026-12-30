@@ -1,0 +1,11 @@
+# The Backups page sets the time, in /etc/systemd/system/pi-backup.timer.d/time.conf
+[Unit]
+Description=Daily backup of this machine (dotnet-linux-utils)
+
+[Timer]
+OnCalendar=*-*-* 03:00:00
+# Catches up after this machine was off at that time.
+Persistent=yes
+
+[Install]
+WantedBy=timers.target

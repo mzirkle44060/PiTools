@@ -1,0 +1,8 @@
+# Store text with LF. Shell scripts need LF on Windows checkouts too, or their #! line fails on Linux.
+* text=auto
+*.sh text eol=lf
+*.sh.movetohome text eol=lf
+Bin/* text eol=lf
+Packaging/login-screen text eol=lf
+Packaging/help text eol=lf
+Packaging/claude-* text eol=lf

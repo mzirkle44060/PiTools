@@ -1,0 +1,148 @@
+@page "/radius-users"
+@attribute [Authorize(Roles = Roles.Admin)]
+@rendermode InteractiveServer
+@inherits NetworkPage
+
+<AppTitle Page="RADIUS users" />
+
+<h1 class="h2 mb-1">RADIUS users</h1>
+<p class="text-secondary">The people who can sign in through FreeRADIUS, such as on the router's Wi-Fi network.</p>
+
+<ChangeResult Busy="@Busy" Message="@Message" Failed="@Failed" />
+
+@if (!loaded)
+{
+    <p class="text-secondary">@(Message is null ? "Reading the users..." : "")</p>
+}
+else if (users is null)
+{
+    <p class="alert alert-info">FreeRADIUS isn't installed on this machine. Install it with: <code>sudo apt install freeradius</code></p>
+}
+else
+{
+    @if (deleting is not null)
+    {
+        <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2">
+            <span class="me-auto">Delete <strong>@deleting</strong>? They can't sign in any more.</span>
+            <button type="button" class="btn btn-danger btn-sm" @onclick="DeleteAsync">Delete</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="Close">Cancel</button>
+        </div>
+    }
+    else if (editing)
+    {
+        <EditForm Model="this" OnSubmit="SaveAsync" FormName="user" class="card mb-4">
+            <div class="card-body">
+                <h2 class="h5">@(changing is null ? "Add a user" : describing ? $"Description of {changing}" : $"New password for {changing}")</h2>
+                @if (changing is null)
+                {
+                    <label for="user-name" class="form-label">User name</label>
+                    <input id="user-name" class="form-control mb-3" autocomplete="off" required maxlength="64" @bind="name" />
+                }
+                @if (changing is null || describing)
+                {
+                    <label for="user-description" class="form-label">Description (optional)</label>
+                    <input id="user-description" class="form-control mb-3" autocomplete="off" maxlength="200" placeholder="Such as whose device it is" @bind="description" />
+                }
+                @if (!describing)
+                {
+                    <label for="user-password" class="form-label">Password</label>
+                    <input id="user-password" type="password" class="form-control mb-1" autocomplete="new-password" required maxlength="128" @bind="password" />
+                    <p class="form-text">FreeRADIUS stores it readable, so use one that isn't used anywhere else. It can't be shown here later.</p>
+                }
+                <button type="submit" class="btn btn-primary">Save</button>
+                <button type="button" class="btn btn-outline-secondary" @onclick="Close">Cancel</button>
+            </div>
+        </EditForm>
+    }
+    else if (Busy is null)
+    {
+        <button type="button" class="btn btn-primary btn-sm mb-3" @onclick="() => Open(null)">Add a user</button>
+    }
+
+    @if (users.Count == 0)
+    {
+        <p>There are no users yet.</p>
+    }
+    else
+    {
+        <table class="table align-middle">
+            <thead><tr><th>User</th><th>Description</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var user in users)
+                {
+                    <tr>
+                        <td>@user.Name</td>
+                        <td class="text-secondary">@user.Description</td>
+                        <td class="text-end">
+                            @if (Busy is null)
+                            {
+                                <button type="button" class="btn btn-outline-secondary btn-sm" aria-label="@($"Description of {user.Name}")" @onclick="() => Describe(user)">Description...</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm" aria-label="@($"New password for {user.Name}")" @onclick="() => Open(user.Name)">New password...</button>
+                                <button type="button" class="btn btn-outline-danger btn-sm" aria-label="@($"Delete {user.Name}")" @onclick="() => AskToDelete(user.Name)">Delete...</button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+}
+
+@code {
+    private IReadOnlyList<RadiusUser>? users;
+    private bool loaded, editing, describing;
+    private string? changing, deleting;
+    private string name = "", password = "", description = "";
+
+    protected override async Task LoadAsync()
+    {
+        if (await ReadAsync(NetworkAction.UserList) is not { } reply)
+            return;
+        users = reply.Users;
+        loaded = true;
+    }
+
+    /// <summary>Opens the form to change a user's password, or to add a user if there is no name.</summary>
+    private void Open(string? user)
+    {
+        Close();
+        (editing, changing) = (true, user);
+    }
+
+    private void Describe(RadiusUser user)
+    {
+        Open(user.Name);
+        (describing, description) = (true, user.Description);
+    }
+
+    private void AskToDelete(string user)
+    {
+        Close();
+        deleting = user;
+    }
+
+    private void Close()
+    {
+        ClearMessage();
+        (editing, describing, changing, deleting, name, password, description) = (false, false, null, null, "", "", "");
+    }
+
+    private async Task SaveAsync()
+    {
+        bool adding = changing is null;
+        string user = changing ?? name.Trim(), secret = password, about = description;
+        var action = adding ? NetworkAction.UserAdd : describing ? NetworkAction.UserDescribe : NetworkAction.UserChangePassword;
+        // The form stays open with the name if it fails, for another try.
+        if (await ChangeAsync($"Saving {user}...", adding ? $"{user} can sign in now." : describing ? $"{user} has a new description." : $"{user} has a new password.",
+            ticket => new NetworkRequest(ticket, action, user, secret, Description: about)))
+            (editing, describing, changing, name, password, description) = (false, false, null, "", "", "");
+    }
+
+    private async Task DeleteAsync()
+    {
+        string user = deleting!;
+        deleting = null;
+        await ChangeAsync($"Deleting {user}...", $"{user} was deleted.",
+            ticket => new NetworkRequest(ticket, NetworkAction.UserDelete, user));
+    }
+}

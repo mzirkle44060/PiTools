@@ -1,0 +1,214 @@
+@page "/updates"
+@attribute [Authorize(Roles = Roles.Admin)]
+@rendermode InteractiveServer
+@inherits NetworkPage
+@inject MachineMonitor Monitor
+
+<AppTitle Page="Updates" />
+
+<h1 class="h2 mb-3">Updates</h1>
+
+<ChangeResult Busy="@Busy" Message="@Message" Failed="@Failed" />
+
+@if (restarting)
+{
+    <p class="alert alert-info">This machine restarts now. Load this page again in a minute or two.</p>
+}
+else if (overview is null)
+{
+    <p class="text-secondary">@(Message is null ? "Reading the updates..." : "")</p>
+}
+else
+{
+    @if (overview.Restart is not null && !overview.Running)
+    {
+        <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2">
+            <span class="me-auto"><strong>Restart needed.</strong> @(overview.Restart).</span>
+            @if (confirming)
+            {
+                <span>Everything on it stops for a minute or two.</span>
+                <button type="button" class="btn btn-warning btn-sm" disabled="@(Busy is not null)" @onclick="RestartAsync">Restart</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => confirming = false">Cancel</button>
+            }
+            else
+            {
+                <button type="button" class="btn btn-outline-dark btn-sm" disabled="@(Busy is not null)" @onclick="() => confirming = true">Restart...</button>
+            }
+        </div>
+    }
+    @if (overview.Running)
+    {
+        <p class="alert alert-info" role="status">Installing updates. You can leave this page. If the web app itself restarts, load it again.</p>
+    }
+    else if (overview.Report.LastRun is { } run)
+    {
+        if (run.Finished is null)
+        {
+            <p class="alert alert-warning">The last installation was cut off. Start it again to finish it.</p>
+        }
+        else if (run.Problem is not null)
+        {
+            <p class="alert alert-danger">@run.Problem What it said is below.</p>
+        }
+    }
+    @if (!string.IsNullOrWhiteSpace(overview.Output))
+    {
+        <pre class="border rounded bg-body-tertiary p-2 small output">@overview.Output</pre>
+    }
+
+    <section class="card mb-3">
+        <div class="card-body">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <h2 class="h5 mb-0 me-auto">@(overview.Running ? "Installing" : overview.Waiting.Count == 0 ? "Nothing is waiting" : $"{overview.Waiting.Count} waiting")</h2>
+                <button type="button" class="btn btn-outline-primary btn-sm" disabled="@(Busy is not null || overview.Running)" @onclick="CheckAsync">Look for updates</button>
+            </div>
+            <p class="text-secondary small">
+                @(overview.Report.Checked is { } time ? $"Last looked {HealthReader.FormatDuration(DateTimeOffset.Now - time)} ago." : "This page hasn't looked yet.")
+                @if (overview.Report.LastRun is { Finished: { } finished, Problem: null } last)
+                {
+                    <text>Last installed @last.Count, @HealthReader.FormatDuration(DateTimeOffset.Now - finished) ago.</text>
+                }
+            </p>
+            @if (overview.Report.Problem is not null)
+            {
+                <p class="alert alert-warning">Some sources couldn't be read, so there may be more. @overview.Report.Problem</p>
+            }
+            @if (overview.Waiting.Count > 0)
+            {
+                int security = overview.Waiting.Count(p => p.Security);
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                    @if (chosen is null)
+                    {
+                        <button type="button" class="btn btn-primary" disabled="@(Busy is not null)" @onclick="() => chosen = false">Install all...</button>
+                        @if (security > 0 && security < overview.Waiting.Count)
+                        {
+                            <button type="button" class="btn btn-outline-primary" disabled="@(Busy is not null)" @onclick="() => chosen = true">Only the @(security == 1 ? "security fix" : $"{security} security fixes")...</button>
+                        }
+                    }
+                    else
+                    {
+                        <span>Services that are updated restart, such as a database. Settings that you changed stay.</span>
+                        <button type="button" class="btn btn-primary btn-sm" disabled="@(Busy is not null)" @onclick="InstallAsync">Install @(chosen.Value ? security : overview.Waiting.Count)</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => chosen = null">Cancel</button>
+                    }
+                </div>
+                <div class="table-responsive list">
+                    <table class="table table-sm align-middle mb-0">
+                        <tbody>
+                            @foreach (var package in overview.Waiting)
+                            {
+                                <tr @key="package.Name">
+                                    <td>
+                                        <strong>@package.Name</strong>
+                                        @if (package.Security)
+                                        {
+                                            <span class="badge text-bg-danger ms-1">Security</span>
+                                        }
+                                        <div class="small text-secondary versions">@(package.From is null ? $"New: {package.To}" : $"{package.From} → {package.To}")</div>
+                                    </td>
+                                    <td class="text-end">
+                                        @if (package.From is not null)
+                                        {
+                                            <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@(Busy is not null)" aria-label="@($"Hold {package.Name}")" @onclick="() => HoldAsync(package.Name, true)">Hold</button>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            @if (overview.Left.Count > 0)
+            {
+                <p class="small text-secondary mt-3 mb-0">These need other packages to be removed, so look at them yourself with <code>sudo apt full-upgrade</code>: @string.Join(", ", overview.Left)</p>
+            }
+        </div>
+    </section>
+
+    <section class="card mb-3">
+        <div class="card-body">
+            <div class="form-check form-switch mb-0">
+                <input @key="Changes" id="daily" type="checkbox" role="switch" class="form-check-input" checked="@overview.Report.Daily" disabled="@(Busy is not null)" @onchange="() => SetDailyAsync(!overview.Report.Daily)" />
+                <label class="form-check-label" for="daily">Look for updates every day</label>
+            </div>
+            <div class="form-text">Security fixes then show up at the top of every page, and by email if alerts are on. Nothing is installed by itself.</div>
+            @if (overview.Held.Count > 0)
+            {
+                <h2 class="h6 mt-3">Held, so they stay as they are</h2>
+                <ul class="list-group">
+                    @foreach (string name in overview.Held)
+                    {
+                        <li class="list-group-item d-flex align-items-center" @key="name"><span class="me-auto">@name</span>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@(Busy is not null)" aria-label="@($"Release {name}")" @onclick="() => HoldAsync(name, false)">Release</button></li>
+                    }
+                </ul>
+            }
+        </div>
+    </section>
+}
+
+@code {
+    private UpdateOverview? overview;
+    // Whether only security fixes are about to be installed, or null while nothing was chosen.
+    private bool? chosen;
+    private bool confirming, restarting, watching;
+
+    protected override async Task LoadAsync()
+    {
+        if (await ReadAsync(NetworkAction.UpdateStatus) is not { Updates: { } read })
+            return;
+        overview = read;
+        if (read.Running && !watching)
+            _ = WatchAsync();
+    }
+
+    /// <summary>Reads the page again now and then while updates are installed.</summary>
+    private async Task WatchAsync()
+    {
+        watching = true;
+        try
+        {
+            while (overview is { Running: true })
+            {
+                await Task.Delay(TimeSpan.FromSeconds(3), Closed);
+                await LoadAsync();
+                if (overview is { Running: false })
+                    Monitor.Forget();
+                StateHasChanged();
+            }
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
+        {
+            // The page was closed.
+        }
+        finally
+        {
+            watching = false;
+        }
+    }
+
+    private async Task CheckAsync()
+    {
+        await ChangeAsync("Asking the sources. This can take a minute...", null, ticket => new NetworkRequest(ticket, NetworkAction.UpdateCheck));
+        Monitor.Forget();
+    }
+
+    private async Task InstallAsync()
+    {
+        bool securityOnly = chosen == true;
+        chosen = null;
+        await ChangeAsync("Starting...", null, ticket => new NetworkRequest(ticket, NetworkAction.UpdateInstall, TurnOn: securityOnly));
+    }
+
+    private Task HoldAsync(string name, bool hold) => ChangeAsync("Saving...", hold ? $"{name} stays as it is." : $"{name} is updated with the others again.",
+        ticket => new NetworkRequest(ticket, NetworkAction.UpdateHold, Name: name, TurnOn: hold));
+
+    private Task SetDailyAsync(bool on) => ChangeAsync("Saving...", on ? "This machine looks for updates every day." : "This machine only looks when you ask.",
+        ticket => new NetworkRequest(ticket, NetworkAction.UpdateDaily, TurnOn: on));
+
+    private async Task RestartAsync()
+    {
+        confirming = false;
+        restarting = await ChangeAsync("Restarting...", null, ticket => new NetworkRequest(ticket, NetworkAction.Restart));
+    }
+}

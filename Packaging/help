@@ -1,0 +1,6 @@
+#!/bin/bash
+# Lists the utilities. With an argument, such as "help cd", shows bash's own help instead.
+if [ $# -gt 0 ]; then
+    exec bash -c 'help "$@"' bash "$@"
+fi
+exec /opt/dotnet-linux-utils/DotnetLinuxUtils -h

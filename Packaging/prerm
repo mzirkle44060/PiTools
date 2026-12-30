@@ -1,0 +1,10 @@
+#!/bin/sh
+set -e
+# Without this, removing the package would leave services behind, and the network ports set up for a router that is gone.
+if [ "$1" = remove ] && [ -d /run/systemd/system ]; then
+    /opt/dotnet-linux-utils/DotnetLinuxUtils router off || true
+    systemctl disable --now webdevkit.service boot-record.service pi-backup.timer pi-alerts.timer pi-updates.timer pi-blocker.service pi-firewall.service pi-pins.service || true
+    # Their rules would stay until the next restart, with nothing left to change them.
+    nft delete table inet pi_firewall 2>/dev/null || true
+    nft delete table inet pi_blocker 2>/dev/null || true
+fi

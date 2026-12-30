@@ -1,0 +1,164 @@
+@page "/services/{Name}"
+@attribute [Authorize(Roles = Roles.Admin)]
+@rendermode InteractiveServer
+@implements IDisposable
+@using System.Net.Sockets
+@inject MachineMonitor Monitor
+@inject IServiceControl Control
+@inject ILogger<Service> Logger
+
+<AppTitle Page="@Name" />
+
+<p class="mb-2"><a href="/">Health</a></p>
+
+@if (status is null && loaded)
+{
+    <h1 class="h2">@Name</h1>
+    <p>This isn't one of the services that this machine is set up to manage, or it isn't installed.</p>
+}
+else if (status is not null)
+{
+    <header class="d-flex flex-wrap align-items-center gap-3 mb-1">
+        <h1 class="h2 mb-0">@Name</h1>
+        <ServiceBadge Service="status" />
+        @if (status.Uptime is { } uptime)
+        {
+            <span class="text-secondary">Up @HealthReader.FormatDuration(uptime)</span>
+        }
+    </header>
+    <p class="text-secondary">@status.Description</p>
+
+    @if (message is not null)
+    {
+        <p class="alert alert-@(failed ? "danger" : "success")" role="alert">@message</p>
+    }
+
+    @if (restarting)
+    {
+        <p class="alert alert-info" role="status">Restarting @Name. Some services take a few minutes.</p>
+    }
+    else if (confirming)
+    {
+        <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2">
+            <span class="me-auto">Restart @Name? Anything using it will be interrupted.</span>
+            <button type="button" class="btn btn-danger btn-sm" @onclick="RestartAsync">Restart</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => confirming = false">Cancel</button>
+        </div>
+    }
+    else
+    {
+        <div class="d-flex gap-2 mb-3">
+            <button type="button" class="btn btn-outline-danger btn-sm" @onclick="AskToConfirm">Restart...</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="LoadAsync">Refresh the log</button>
+        </div>
+    }
+
+    <h2 class="h5 mt-4">Last 200 lines of its log, newest first</h2>
+    @if (log is null)
+    {
+        <p class="text-secondary">The log couldn't be read.</p>
+    }
+    else if (log.Length == 0)
+    {
+        <p class="text-secondary">The log is empty.</p>
+    }
+    else
+    {
+        <pre class="log" tabindex="0">@log</pre>
+    }
+}
+else
+{
+    <p class="text-secondary">Reading @Name...</p>
+}
+
+@code {
+    private readonly CancellationTokenSource stop = new();
+    private CancellationToken closed;
+    private ServiceStatus? status;
+    private string? log;
+    private string? message;
+    private bool loaded, failed, confirming, restarting;
+
+    [Parameter]
+    public string Name { get; set; } = "";
+
+    [CascadingParameter]
+    private Task<AuthenticationState> Login { get; set; } = default!;
+
+    // The page is first built without a live connection, which is too early to read anything.
+    protected override Task OnInitializedAsync()
+    {
+        // Kept, because the source can't be asked for it any more once the page has closed.
+        closed = stop.Token;
+        return RendererInfo.IsInteractive ? LoadAsync() : Task.CompletedTask;
+    }
+
+    private void AskToConfirm()
+    {
+        message = null;
+        confirming = true;
+    }
+
+    private async Task RestartAsync()
+    {
+        confirming = false;
+        restarting = true;
+        var reply = await AskAsync(ServiceAction.Restart);
+        restarting = false;
+
+        failed = !reply.Done;
+        message = reply.Done ? $"{Name} was restarted." : reply.Text;
+        Monitor.Forget();
+        await ReadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        message = null;
+        await ReadAsync();
+    }
+
+    private async Task ReadAsync()
+    {
+        try
+        {
+            status = (await Monitor.GetAsync()).Services.FirstOrDefault(s => s.Name == Name);
+        }
+        catch (Exception ex) when (ex is CommandFailedException or IOException or UnauthorizedAccessException)
+        {
+            Logger.LogError(ex, "Reading the machine failed");
+        }
+
+        if (status is not null)
+        {
+            var reply = await AskAsync(ServiceAction.Log);
+            log = reply.Done ? string.Join('\n', reply.Text.TrimEnd('\n').Split('\n').Reverse()) : null;
+            if (!reply.Done)
+                (failed, message) = (true, reply.Text);
+        }
+        loaded = true;
+    }
+
+    private async Task<ServiceReply> AskAsync(ServiceAction action)
+    {
+        string ticket = (await Login).User.FindFirst(Roles.TicketClaim)?.Value ?? "";
+        try
+        {
+            return await Control.AskAsync(new ServiceRequest(ticket, action, Name), closed);
+        }
+        catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException)
+        {
+            if (!closed.IsCancellationRequested)
+                Logger.LogError(ex, "The service helper can't be reached");
+            return new ServiceReply(false, "This machine can't manage its services right now.");
+        }
+    }
+
+    // Leaving the page doesn't stop a restart that is under way: the helper finishes it.
+    public void Dispose()
+    {
+        stop.Cancel();
+        stop.Dispose();
+    }
+}

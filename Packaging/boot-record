@@ -1,0 +1,18 @@
+#!/bin/bash
+# Keeps a record of starts and proper shutdowns, so that "health" can tell a crash or power cut from a normal restart.
+# Each line: the boot's id, "start" or "stop", and the time in seconds.
+file="$STATE_DIRECTORY/boots"
+boot=$(tr -d - </proc/sys/kernel/random/boot_id)
+now=$(date +%s)
+last=$(tail -n 1 "$file" 2>/dev/null)
+case "$1" in
+    start)
+        # Started again during the same boot, such as by an update of the package.
+        [ "${last%% *}" = "$boot" ] && [[ $last == *' start '* ]] && exit
+        read -r uptime _ </proc/uptime
+        line="$boot start $((now - ${uptime%.*}))"
+        ;;
+    stop) line="$boot stop $now" ;;
+    *) exit 1 ;;
+esac
+{ tail -n 199 "$file" 2>/dev/null; echo "$line"; } >"$file.new" && sync "$file.new" && mv "$file.new" "$file"

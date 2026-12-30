@@ -1,0 +1,234 @@
+@page "/pins"
+@attribute [Authorize(Roles = Roles.Admin)]
+@rendermode InteractiveServer
+@inherits NetworkPage
+
+<AppTitle Page="GPIO pins" />
+
+<div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+    <h1 class="h2 mb-0 me-auto">GPIO pins</h1>
+    @if (overview is not null)
+    {
+        <button type="button" class="btn btn-sm btn-@(live ? "primary" : "outline-primary")" aria-pressed="@(live ? "true" : "false")" @onclick="ToggleLive">@(live ? "Watching" : "Watch live")</button>
+    }
+</div>
+
+<ChangeResult Busy="@Busy" Message="@Message" Failed="@Failed" />
+
+@if (overview is null)
+{
+    <p class="text-secondary">@(Message is null ? "Reading the pins..." : "")</p>
+}
+else
+{
+    <div class="layout">
+        <section class="card">
+            <div class="card-body">
+                <h2 class="h5">@overview.Model</h2>
+                <p class="text-secondary small">As on the board, with pin 1 at the end away from the USB ports. Choose a pin to set it up.</p>
+                <div class="header-pins">
+                    @for (int i = 0; i < PinManager.Header.Count; i++)
+                    {
+                        int position = i + 1;
+                        string label = PinManager.Header[i];
+                        var pin = int.TryParse(label, out int number) ? overview.Pins.FirstOrDefault(p => p.Number == number) : null;
+                        if (pin is null)
+                        {
+                            <div class="pin @(position % 2 == 1 ? "left" : "right")"><span class="text text-secondary">@label</span><span class="dot @(label switch { "5 V" => "five", "3.3 V" => "three", _ => "ground" })">@position</span></div>
+                        }
+                        else
+                        {
+                            <button type="button" class="pin @(position % 2 == 1 ? "left" : "right") @(selected == number ? "selected" : "")" aria-pressed="@(selected == number ? "true" : "false")"
+                                    aria-label="@($"GPIO {number}, {pin.Function}{(pin.High is null ? "" : pin.High.Value ? ", high" : ", low")}")" @onclick="() => Select(pin)">
+                                <span class="text"><strong>GPIO @number</strong> <span class="detail">@(pin.Name != "" ? pin.Name : pin.Function == "unused" ? "" : pin.Function)</span></span>
+                                <span class="dot @(pin.High == true ? "high" : pin.High == false ? "low" : "")">@position</span>
+                            </button>
+                        }
+                    }
+                </div>
+                <p class="legend small text-secondary mb-0 mt-3"><span class="dot high"></span> high <span class="dot low"></span> low <span class="dot"></span> unused <span class="dot five"></span> 5 V <span class="dot three"></span> 3.3 V <span class="dot ground"></span> ground</p>
+            </div>
+        </section>
+
+        <div>
+            @if (overview.Pins.FirstOrDefault(p => p.Number == selected) is { } chosen)
+            {
+                <section class="card mb-3 chosen" id="chosen">
+                    <div class="card-body">
+                        <h2 class="h5">GPIO @chosen.Number <span class="text-secondary fw-normal">on pin @(PinManager.Header.ToList().IndexOf(chosen.Number.ToString()) + 1)</span></h2>
+                        <p>Now: @HealthReader.Capitalize(chosen.Function)@(chosen.High is null ? "" : chosen.High.Value ? ", high" : ", low")@(chosen.Kept is null ? "" : ". Set again after a restart").</p>
+                        <EditForm Model="this" OnSubmit="SetAsync" FormName="pin">
+                            @if (chosen.Locked is not null)
+                            {
+                                <p class="alert alert-secondary">@chosen.Locked</p>
+                            }
+                            else
+                            {
+                                <div class="mb-3">
+                                    <label class="form-label" for="use">Use it as</label>
+                                    <select id="use" class="form-select" @bind="use">
+                                        @foreach (var (value, name) in Uses)
+                                        {
+                                            <option value="@value">@name</option>
+                                        }
+                                    </select>
+                                    @if (use is nameof(PinUse.OutputHigh) or nameof(PinUse.OutputLow))
+                                    {
+                                        <div class="form-text">Only set an output if you know what is connected: two outputs against each other can damage both. A pin can light an LED through a resistor, but a relay or motor needs a driver.</div>
+                                    }
+                                </div>
+                            }
+                            <div class="mb-3">
+                                <label class="form-label" for="name">What is connected</label>
+                                <input id="name" class="form-control" maxlength="40" autocomplete="off" placeholder="Garden pump" @bind="name" />
+                            </div>
+                            @if (chosen.Locked is null)
+                            {
+                                <div class="form-check mb-3"><input id="keep" type="checkbox" class="form-check-input" disabled="@(use == nameof(PinUse.Unused))" @bind="keep" /><label class="form-check-label" for="keep">Set it again after a restart</label></div>
+                            }
+                            <button type="submit" class="btn btn-primary" disabled="@(Busy is not null)">@(chosen.Locked is null ? "Set" : "Save")</button>
+                            <button type="button" class="btn btn-outline-secondary" @onclick="() => selected = null">Close</button>
+                        </EditForm>
+                        <p class="form-text mb-0 mt-3">Some programs take pins without telling Linux, so a pin that looks free may not be.</p>
+                    </div>
+                </section>
+            }
+
+            <section class="card mb-3">
+                <div class="card-body">
+                    <h2 class="h5">Buses</h2>
+                    <ul class="list-group list-group-flush">
+                        @foreach (var bus in overview.Buses)
+                        {
+                            var (title, text) = Explain(bus.Bus);
+                            <li class="list-group-item px-0 d-flex align-items-start gap-2" @key="bus.Bus">
+                                <div class="me-auto">
+                                    <strong>@title</strong>
+                                    @if (bus.On != bus.Working)
+                                    {
+                                        <span class="badge text-bg-warning ms-1">@(bus.On ? "On" : "Off") after a restart</span>
+                                    }
+                                    <div class="small text-secondary">@text</div>
+                                </div>
+                                <div class="form-check form-switch"><input @key="Changes" type="checkbox" role="switch" class="form-check-input" aria-label="@title" checked="@bus.On" disabled="@(Busy is not null)" @onchange="() => SetBusAsync(bus.Bus, !bus.On)" /></div>
+                            </li>
+                        }
+                    </ul>
+                    @if (overview.Buses.Any(b => b.Bus == PinBus.I2c && b.Working))
+                    {
+                        <button type="button" class="btn btn-outline-primary btn-sm mt-2" disabled="@(Busy is not null)" @onclick="ScanAsync">Look for I2C devices</button>
+                        <div class="form-text">Almost always harmless, but a few devices don't like being asked.</div>
+                    }
+                    @if (devices is { Count: 0 })
+                    {
+                        <p class="mb-0 mt-2">Nothing was found. Check the wires, and that the device has power.</p>
+                    }
+                    @if (devices is { Count: > 0 })
+                    {
+                        <ul class="mb-0 mt-2">
+                            @foreach (var device in devices)
+                            {
+                                <li><code>@device.Address</code> @(device.Driver ? "In use by a driver" : device.Hint is null ? "" : $"Often a {device.Hint}")</li>
+                            }
+                        </ul>
+                    }
+                    @if (overview.OneWire.Count > 0)
+                    {
+                        <h3 class="h6 mt-3">1-Wire devices</h3>
+                        <ul class="mb-0">
+                            @foreach (var device in overview.OneWire)
+                            {
+                                <li><code>@device.Id</code> @(device.Celsius is double celsius ? FormattableString.Invariant($"{celsius:0.0} °C") : "")</li>
+                            }
+                        </ul>
+                    }
+                </div>
+            </section>
+        </div>
+    </div>
+}
+
+@code {
+    private static readonly (PinUse Value, string Name)[] Uses =
+    [
+        (PinUse.Unused, "Not used"), (PinUse.Input, "Input"), (PinUse.InputPullUp, "Input, high while nothing is connected"),
+        (PinUse.InputPullDown, "Input, low while nothing is connected"), (PinUse.OutputLow, "Output, low (0 V)"), (PinUse.OutputHigh, "Output, high (3.3 V)")
+    ];
+
+    private PinOverview? overview;
+    private int? selected;
+    private string use = "", name = "";
+    private bool keep;
+    private IReadOnlyList<I2cDevice>? devices;
+    private bool live;
+
+    private static (string Title, string Text) Explain(PinBus bus) => bus switch
+    {
+        PinBus.I2c => ("I2C", "For displays, sensors and clocks. On GPIO 2 and 3."),
+        PinBus.Spi => ("SPI", "For fast displays, radios and converters. On GPIO 7 to 11."),
+        PinBus.Serial => ("Serial", "For GPS and other boards. On GPIO 14 and 15. Up to the Pi 4, this ends a login console on them."),
+        PinBus.OneWire => ("1-Wire", "For DS18B20 thermometers. On GPIO 4, with a resistor to 3.3 V."),
+        _ => ("PWM", "For dimming and servos. On GPIO 18 and 19. Up to the Pi 4, not together with the headphone jack.")
+    };
+
+    protected override async Task LoadAsync()
+    {
+        if (await ReadAsync(NetworkAction.PinStatus) is { Pins: { } read })
+            overview = read;
+    }
+
+    private void Select(PinStatus pin)
+    {
+        ClearMessage();
+        (selected, name, keep) = (pin.Number, pin.Name, pin.Kept is not null);
+        use = (pin.Kept ?? pin.Use ?? PinUse.Unused).ToString();
+    }
+
+    private Task SetAsync()
+    {
+        var pin = overview!.Pins.First(p => p.Number == selected);
+        // For a pin that something else uses, only the name is saved.
+        var setting = pin.Locked is null
+            ? new PinSetting(pin.Number, Enum.Parse<PinUse>(use), name, keep && use != nameof(PinUse.Unused))
+            : new PinSetting(pin.Number, PinUse.Unused, name);
+        return ChangeAsync("Setting the pin...", pin.Locked is null ? $"GPIO {pin.Number} is set." : "Saved.",
+            ticket => new NetworkRequest(ticket, NetworkAction.PinSet, Pin: setting));
+    }
+
+    private Task SetBusAsync(PinBus bus, bool on)
+    {
+        devices = null;
+        return ChangeAsync("Saving...", null, ticket => new NetworkRequest(ticket, NetworkAction.PinBusSet, Bus: bus, TurnOn: on));
+    }
+
+    private Task ScanAsync() => ChangeAsync("Looking for devices...", null,
+        ticket => new NetworkRequest(ticket, NetworkAction.I2cScan), reply => devices = reply.I2c);
+
+    private void ToggleLive()
+    {
+        live = !live;
+        if (live)
+            _ = WatchAsync();
+    }
+
+    /// <summary>Reads the pins every 2 seconds. Stops by itself, so that a forgotten page doesn't keep the machine busy.</summary>
+    private async Task WatchAsync()
+    {
+        try
+        {
+            for (int i = 0; i < 150 && live; i++)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2), Closed);
+                if (Busy is null && live)
+                    await LoadAsync();
+                StateHasChanged();
+            }
+            live = false;
+            StateHasChanged();
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
+        {
+            // The page was closed.
+        }
+    }
+}

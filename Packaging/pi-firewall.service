@@ -1,0 +1,14 @@
+# Turns the firewall on at every start. Turned on by the Security page.
+[Unit]
+Description=Firewall of this machine (dotnet-linux-utils)
+# It lets the network at home through, so it has to know which one that is.
+Wants=network-online.target
+After=network-online.target nftables.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/opt/dotnet-linux-utils/DotnetLinuxUtils run-firewall
+
+[Install]
+WantedBy=multi-user.target

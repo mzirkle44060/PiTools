@@ -1,0 +1,365 @@
+@page "/router"
+@attribute [Authorize(Roles = Roles.Admin)]
+@rendermode InteractiveServer
+@inherits NetworkPage
+
+<AppTitle Page="Router" />
+
+@if (overview is null)
+{
+    <h1 class="h2 mb-3">Router</h1>
+    <ChangeResult Busy="@Busy" Message="@Message" Failed="@Failed" />
+    <p class="text-secondary">@(Message is null ? "Reading the router..." : "")</p>
+}
+else
+{
+    var state = overview.Status;
+
+    <header class="d-flex flex-wrap align-items-center gap-3 mb-1">
+        <h1 class="h2 mb-0">@(state.Settings is { AccessPoint: true } && !editing ? "Access point" : "Router")</h1>
+        <span class="badge text-bg-@(state.On ? state.Problem is null ? "success" : "danger" : "secondary")">@(state.On ? "On" : "Off")</span>
+    </header>
+    <p class="text-secondary">
+        @(state.Settings is { AccessPoint: true } && !editing
+            ? "Adds Wi-Fi to the network you already have."
+            : "Shares this machine's internet connection, or adds Wi-Fi to the network you already have.")
+    </p>
+
+    <UndoNotice Undo="@Undo" Disabled="@(Busy is not null)" OnKeep="KeepAsync" OnUndone="LoadAsync" />
+    <ChangeResult Busy="@Busy" Message="@Message" Failed="@Failed" />
+    @if (state.On && state.Problem is not null)
+    {
+        <p class="alert alert-danger">@state.Problem</p>
+    }
+
+    @if (overview.Ports.Count < 2 && !state.On)
+    {
+        <p class="alert alert-info">Sharing needs two network ports, such as Ethernet and Wi-Fi. This machine has @(overview.Ports.Count == 0 ? "none" : $"only {overview.Ports[0].Name}").</p>
+    }
+    else if (editing)
+    {
+        <RouterWizard Overview="overview" Busy="@(Busy is not null)" OnSave="SetUpAsync" OnCancel="() => editing = false" />
+    }
+    else if (state.Settings is { } settings)
+    {
+        <dl class="row mb-3">
+            <dt class="col-sm-3">@(settings.AccessPoint ? "Your network" : "Internet from")</dt><dd class="col-sm-9">@Describe(settings.From)</dd>
+            <dt class="col-sm-3">Shared through</dt><dd class="col-sm-9">@Describe(settings.To)</dd>
+            @if (settings.WifiName is not null)
+            {
+                <dt class="col-sm-3">Wi-Fi network</dt><dd class="col-sm-9">@settings.WifiName (@(settings.FiveGigahertz ? "5" : "2.4") GHz@(settings.Hidden ? ", hidden" : ""))</dd>
+            }
+            <dt class="col-sm-3">Address</dt><dd class="col-sm-9">@(settings.AccessPoint ? "Given out by your own router" : settings.Address)</dd>
+        </dl>
+
+        @if (confirming)
+        {
+            <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2">
+                <span class="me-auto">
+                    @if (settings.AccessPoint)
+                    {
+                        <text>
+                            Turn the access point @(state.On ? "off" : "on")? This machine's own connection stops for up to a minute, and so does this page.
+                            @if (!state.On)
+                            {
+                                <text>Afterwards, choose <strong>Keep the change</strong> within 2 minutes, or it turns itself off again. If this page doesn't
+                                come back, open <strong>https://@(Environment.MachineName.ToLowerInvariant()).local:@WebDevKitManager.HttpsPort/router</strong>.</text>
+                            }
+                        </text>
+                    }
+                    else if (state.On)
+                    {
+                        <text>Turn the router off? Everyone using it loses their connection@(settings.WifiName is null ? "" : $", and {settings.To} goes back to normal use").</text>
+                    }
+                    else
+                    {
+                        <text>Turn the router on? @(settings.WifiName is null ? $"Only a device or access point may be plugged into {settings.To}, not another network." : $"{settings.To} leaves the network it is on now.")</text>
+                    }
+                </span>
+                <button type="button" class="btn btn-danger btn-sm" @onclick="ToggleAsync">Turn @(state.On ? "off" : "on")</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => confirming = false">Cancel</button>
+            </div>
+        }
+        else if (Busy is null)
+        {
+            <div class="d-flex flex-wrap gap-2 mb-3">
+                <button type="button" class="btn btn-@(state.On ? "outline-danger" : "primary") btn-sm" @onclick="AskToConfirm">Turn @(state.On ? "off" : "on")...</button>
+                @if (!state.On)
+                {
+                    <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="Edit">Set it up again</button>
+                }
+                <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="RefreshAsync">Refresh</button>
+            </div>
+        }
+
+        @if (settings.WifiName is not null)
+        {
+            <h2 class="h5 mt-4">Setting up people's devices</h2>
+            <p>
+                Add each person under <a href="radius-users">RADIUS users</a>. On their device, install
+                <a href="router/certificate" download="router-ca.crt">the certificate</a> as a trusted Wi-Fi certificate and give
+                <strong>@Environment.MachineName</strong> as the domain. That way it never sends a password to somebody else's
+                network with the same name.
+            </p>
+        }
+
+        @if (state.On)
+        {
+            <h2 class="h5 mt-4">Connected devices</h2>
+            @if (state.Clients.Count == 0)
+            {
+                <p class="text-secondary">No devices are connected.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table align-middle">
+                        <thead><tr><th>Device</th>@if (settings.WifiName is not null) {<th>User</th>}<th>Address</th><th>Hardware</th><th></th></tr></thead>
+                        <tbody>
+                            @foreach (var client in state.Clients)
+                            {
+                                <tr><td>@client.Name</td>@if (settings.WifiName is not null) {<td>@client.User</td>}<td>@client.Address</td><td class="text-secondary">@client.HardwareAddress</td><td class="text-end">
+                                    @if (Busy is null && !settings.AccessPoint && overview.Lan.Reservations.All(r => r.HardwareAddress != client.HardwareAddress.ToLowerInvariant()))
+                                    {
+                                        <button type="button" class="btn btn-outline-secondary btn-sm" aria-label="@($"Reserve an address for {client.Name}")" @onclick="() => OpenReservation(client)">Reserve...</button>
+                                    }
+                                </td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        }
+
+        @if (!settings.AccessPoint)
+        {
+            <h2 class="h5 mt-4">Reserved addresses</h2>
+            <p class="text-secondary">These devices always get the same address, so you can rely on it.</p>
+            @if (reservation is not null)
+            {
+                <EditForm Model="this" OnSubmit="ReserveAsync" FormName="reserve" class="card mb-3">
+                    <div class="card-body">
+                        <label for="reserve-hardware" class="form-label">Hardware (MAC) address</label>
+                        <input id="reserve-hardware" class="form-control mb-3" required placeholder="3c:22:fb:01:02:03" @bind="reservation.Hardware" />
+                        <label for="reserve-address" class="form-label">Address</label>
+                        <input id="reserve-address" class="form-control mb-3" required placeholder="@settings.Address.Split('/')[0]" @bind="reservation.Address" />
+                        <label for="reserve-name" class="form-label">Name (optional)</label>
+                        <input id="reserve-name" class="form-control mb-3" maxlength="63" placeholder="printer" @bind="reservation.Name" />
+                        @if (state.On)
+                        {
+                            <p class="form-text">Saving interrupts everyone for a few seconds. The device gets this address the next time it connects.</p>
+                        }
+                        <button type="submit" class="btn btn-primary" disabled="@(Busy is not null)">Save</button>
+                        <button type="button" class="btn btn-outline-secondary" @onclick="CloseForms">Cancel</button>
+                    </div>
+                </EditForm>
+            }
+            else if (Busy is null)
+            {
+                <button type="button" class="btn btn-outline-secondary btn-sm mb-3" @onclick="() => OpenReservation(null)">Reserve an address</button>
+            }
+            @if (overview.Lan.Reservations.Count > 0)
+            {
+                <div class="table-responsive">
+                    <table class="table align-middle">
+                        <thead><tr><th>Address</th><th>Name</th><th>Hardware</th><th></th></tr></thead>
+                        <tbody>
+                            @foreach (var item in overview.Lan.Reservations)
+                            {
+                                <tr>
+                                    <td>@item.Address</td><td>@item.Name</td><td class="text-secondary">@item.HardwareAddress</td>
+                                    <td class="text-end">
+                                        @if (Busy is null)
+                                        {
+                                            <button type="button" class="btn btn-outline-danger btn-sm" aria-label="@($"Remove {item.Address}")" @onclick="() => UnreserveAsync(item)">Remove</button>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+
+            <h2 class="h5 mt-4">DHCP and DNS</h2>
+            @if (editingLan)
+            {
+                <EditForm Model="this" OnSubmit="SaveLanAsync" FormName="lan" class="card mb-3">
+                    <div class="card-body">
+                        <label for="dns" class="form-label">DNS servers</label>
+                        <input id="dns" class="form-control" placeholder="The same as this machine" @bind="dns" />
+                        <p class="form-text">Such as 1.1.1.1, 9.9.9.9. Leave it empty to use this machine's.</p>
+                        <label for="domain" class="form-label">Ending for local names</label>
+                        <input id="domain" class="form-control" @bind="domain" />
+                        <p class="form-text">With "lan", devices find each other as printer.lan. Leave it empty for no such names.</p>
+                        <div class="row">
+                            <div class="col-sm-6">
+                                <label for="first" class="form-label">First address to give out</label>
+                                <input id="first" class="form-control" placeholder="Automatic" @bind="first" />
+                            </div>
+                            <div class="col-sm-6">
+                                <label for="last" class="form-label">Last address to give out</label>
+                                <input id="last" class="form-control" placeholder="Automatic" @bind="last" />
+                            </div>
+                        </div>
+                        <label for="lease" class="form-label mt-3">Devices keep an address for (minutes)</label>
+                        <input id="lease" type="number" min="2" max="525600" required class="form-control mb-3" @bind="lease" />
+                        @if (state.On)
+                        {
+                            <p class="form-text">Saving interrupts everyone for a few seconds.</p>
+                        }
+                        <button type="submit" class="btn btn-primary" disabled="@(Busy is not null)">Save</button>
+                        <button type="button" class="btn btn-outline-secondary" @onclick="CloseForms">Cancel</button>
+                    </div>
+                </EditForm>
+            }
+            else
+            {
+                var lan = overview.Lan;
+                <dl class="row mb-3">
+                    <dt class="col-sm-3">DNS servers</dt><dd class="col-sm-9">@(lan.DnsServers.Count == 0 ? "The same as this machine" : string.Join(", ", lan.DnsServers))</dd>
+                    <dt class="col-sm-3">Local names</dt><dd class="col-sm-9">@(lan.Domain.Length == 0 ? "None" : $"Such as printer.{lan.Domain}")</dd>
+                    <dt class="col-sm-3">Addresses</dt><dd class="col-sm-9">@(lan.FirstAddress is null ? "Automatic" : $"{lan.FirstAddress} to {lan.LastAddress}")</dd>
+                    <dt class="col-sm-3">Kept for</dt><dd class="col-sm-9">@lan.LeaseMinutes minutes</dd>
+                </dl>
+                @if (Busy is null)
+                {
+                    <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="EditLan">Change</button>
+                }
+            }
+        }
+    }
+}
+
+@code {
+    private RouterOverview? overview;
+    private bool editing, confirming;
+
+    private sealed class ReservationForm
+    {
+        public string Hardware { get; set; } = "";
+        public string Address { get; set; } = "";
+        public string Name { get; set; } = "";
+    }
+
+    private ReservationForm? reservation;
+    private bool editingLan;
+    private string dns = "", domain = "", first = "", last = "";
+    private int lease;
+
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    /// <summary>This machine's address that the browser is connected to. Only known while the page is first built.</summary>
+    [PersistentState]
+    public string? ConnectedThrough { get; set; }
+
+    protected override Task OnInitializedAsync()
+    {
+        ConnectedThrough ??= HttpContext?.Connection.LocalIpAddress?.ToString();
+        return base.OnInitializedAsync();
+    }
+
+    protected override async Task LoadAsync()
+    {
+        if (await ReadAsync(NetworkAction.RouterStatus) is not { Router: { } router })
+            return;
+        bool first = overview is null;
+        overview = router;
+        if (first && router.Status.Settings is null && router.Ports.Count >= 2)
+            Edit();
+    }
+
+    private Task RefreshAsync()
+    {
+        ClearMessage();
+        return LoadAsync();
+    }
+
+    private void Edit()
+    {
+        ClearMessage();
+        (editing, confirming) = (true, false);
+    }
+
+    private void AskToConfirm()
+    {
+        ClearMessage();
+        confirming = true;
+    }
+
+    private async Task SetUpAsync(RouterSettings settings)
+    {
+        if (await ChangeAsync("Setting up...", "Saved. Nothing is turned on yet.",
+            ticket => new NetworkRequest(ticket, NetworkAction.RouterSetUp, Router: settings)))
+            editing = false;
+    }
+
+    private async Task ToggleAsync()
+    {
+        confirming = false;
+        bool on = overview!.Status.On;
+        bool accessPoint = overview.Status.Settings!.AccessPoint;
+        string name = accessPoint ? "access point" : "router";
+        await ChangeAsync($"Turning the {name} {(on ? "off" : "on")}...",
+            on ? $"The {name} is off, and stays off after a restart."
+                // The notice about keeping it says what matters now.
+                : accessPoint ? null : "The router is on, and comes back on after a restart.",
+            ticket => new NetworkRequest(ticket, on ? NetworkAction.RouterOff : NetworkAction.RouterOn,
+                ConnectedThrough: ConnectedThrough));
+    }
+
+    private void CloseForms()
+    {
+        ClearMessage();
+        (reservation, editingLan) = (null, false);
+    }
+
+    /// <summary>Opens the form for a connected device, or an empty one.</summary>
+    private void OpenReservation(RouterClient? client)
+    {
+        CloseForms();
+        reservation = client is null ? new() : new()
+        {
+            Hardware = client.HardwareAddress, Address = client.Address, Name = client.Name is "(no name)" ? "" : client.Name
+        };
+    }
+
+    private void EditLan()
+    {
+        CloseForms();
+        var lan = overview!.Lan;
+        (dns, domain, first, last, lease) =
+            (string.Join(", ", lan.DnsServers), lan.Domain, lan.FirstAddress ?? "", lan.LastAddress ?? "", lan.LeaseMinutes);
+        editingLan = true;
+    }
+
+    private async Task ReserveAsync()
+    {
+        var form = reservation!;
+        var item = new RouterReservation(form.Hardware.Trim().ToLowerInvariant(), form.Address, form.Name);
+        if (await SetLanAsync(overview!.Lan.Reserve(item), $"{item.Address} is reserved."))
+            reservation = null;
+    }
+
+    private Task UnreserveAsync(RouterReservation item) =>
+        SetLanAsync(overview!.Lan with { Reservations = [.. overview.Lan.Reservations.Where(r => r != item)] },
+            $"{item.Address} is no longer reserved.");
+
+    private async Task SaveLanAsync()
+    {
+        var lan = overview!.Lan with
+        {
+            DnsServers = dns.Split([',', ' '], StringSplitOptions.RemoveEmptyEntries), Domain = domain,
+            FirstAddress = first, LastAddress = last, LeaseMinutes = lease
+        };
+        if (await SetLanAsync(lan, "Saved."))
+            editingLan = false;
+    }
+
+    private Task<bool> SetLanAsync(RouterLan lan, string done) => ChangeAsync("Saving...", done,
+        ticket => new NetworkRequest(ticket, NetworkAction.RouterLan, Lan: lan.Normalize()));
+
+    private string Describe(string name) => overview!.Ports.FirstOrDefault(p => p.Name == name) is { } port
+        ? $"{name} ({(port.IsWifi ? "Wi-Fi" : "Ethernet")})" : name;
+}

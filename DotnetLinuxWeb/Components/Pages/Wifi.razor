@@ -1,0 +1,189 @@
+@page "/wifi"
+@attribute [Authorize(Roles = Roles.Admin)]
+@rendermode InteractiveServer
+@inherits NetworkPage
+
+<AppTitle Page="Wi-Fi" />
+
+<h1 class="h2 mb-3">Wi-Fi</h1>
+
+<UndoNotice Undo="@Undo" Disabled="@(Busy is not null)" OnKeep="KeepAsync" OnUndone="LoadAsync" />
+<ChangeResult Busy="@Busy" Message="@Message" Failed="@Failed" />
+
+@if (networks is null)
+{
+    <p class="text-secondary">@(Message is null ? "Looking for networks..." : "")</p>
+}
+else
+{
+    var connected = networks.FirstOrDefault(n => n.Connected);
+
+    @if (chosen is not null)
+    {
+        <EditForm Model="this" OnSubmit="SwitchAsync" FormName="switch" class="card mb-4">
+            <div class="card-body">
+                <h2 class="h5">Switch to @chosen.Ssid</h2>
+                @if (needsPassword)
+                {
+                    <label for="wifi-password" class="form-label">Password</label>
+                    <input id="wifi-password" type="password" class="form-control mb-3" autocomplete="off" required
+                           minlength="8" maxlength="64" @bind="password" />
+                }
+                @if (connected is not null)
+                {
+                    <p>
+                        This machine leaves <strong>@connected.Ssid</strong>, so this page may stop responding. You then have
+                        2 minutes to keep the new network, or @connected.Ssid comes back by itself:
+                    </p>
+                    <ol>
+                        <li>Connect the device you're using to <strong>@chosen.Ssid</strong>, or a network that can reach it.</li>
+                        <li>Open <strong>https://@(Environment.MachineName.ToLowerInvariant()).local:@WebDevKitManager.HttpsPort/wifi</strong>, or use this machine's new address.</li>
+                        <li>Log in if asked, and choose <strong>Keep the change</strong>.</li>
+                    </ol>
+                }
+                <button type="submit" class="btn btn-primary">Switch</button>
+                <button type="button" class="btn btn-outline-secondary" @onclick="() => chosen = null">Cancel</button>
+            </div>
+        </EditForm>
+    }
+
+    @if (forgetting is not null)
+    {
+        <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2">
+            <span class="me-auto">Forget <strong>@forgetting</strong>? This machine won't connect to it by itself any more, and its password is deleted.</span>
+            <button type="button" class="btn btn-danger btn-sm" @onclick="ForgetAsync">Forget</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => forgetting = null">Cancel</button>
+        </div>
+    }
+
+    @if (networks.Count == 0)
+    {
+        <p>There are no networks in range.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead><tr><th>Network</th><th>Signal</th><th>Security</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var network in networks)
+                    {
+                        <tr>
+                            <td>
+                                @network.Ssid
+                                @if (network.Connected)
+                                {
+                                    <span class="badge text-bg-success ms-1">Connected</span>
+                                }
+                                else if (network.StoredId is not null)
+                                {
+                                    <span class="badge text-bg-secondary ms-1">Stored</span>
+                                }
+                            </td>
+                            @if (network.InRange)
+                            {
+                                <td>
+                                    @network.Percent%
+                                    <span class="text-secondary small">@Strength(network.Percent), @Band(network.Frequency)</span>
+                                </td>
+                                <td>@(network.Security.Length == 0 ? "Open" : network.Security)</td>
+                            }
+                            else
+                            {
+                                <td colspan="2" class="text-secondary">Not in range</td>
+                            }
+                            <td class="text-end">
+                                @if (Busy is null && Undo is null && !network.Connected)
+                                {
+                                    @if (network.StoredId is not null && network.InRange)
+                                    {
+                                        <button type="button" class="btn btn-outline-primary btn-sm me-1" @onclick="() => Choose(network, false)">Switch...</button>
+                                    }
+                                    @if (network.Security.Contains("802.1X"))
+                                    {
+                                        @if (network.StoredId is null)
+                                        {
+                                            <span class="text-secondary small">Needs a user name</span>
+                                        }
+                                    }
+                                    else if (network.InRange && (network.StoredId is null || network.Security.Length > 0))
+                                    {
+                                        <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => Choose(network, network.Security.Length > 0)">
+                                            @(network.StoredId is null ? "Join..." : "New password...")
+                                        </button>
+                                    }
+                                    @if (network.StoredId is not null)
+                                    {
+                                        <button type="button" class="btn btn-outline-danger btn-sm ms-1" aria-label="@($"Forget {network.Ssid}")" @onclick="() => AskToForget(network)">Forget...</button>
+                                    }
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@(Busy is not null)" @onclick="ScanAsync">Look again</button>
+}
+
+@code {
+    private IReadOnlyList<WifiNetwork>? networks;
+    private WifiNetwork? chosen;
+    private string? forgetting;
+    private bool needsPassword;
+    private string password = "";
+
+    protected override async Task LoadAsync()
+    {
+        if (await ReadAsync(NetworkAction.WifiStatus) is { Wifi: { } wifi })
+            networks = wifi;
+    }
+
+    private void Choose(WifiNetwork network, bool askPassword)
+    {
+        ClearMessage();
+        (chosen, needsPassword, password, forgetting) = (network, askPassword, "", null);
+    }
+
+    private void AskToForget(WifiNetwork network)
+    {
+        ClearMessage();
+        (chosen, forgetting) = (null, network.Ssid);
+    }
+
+    private Task ForgetAsync()
+    {
+        string ssid = forgetting!;
+        forgetting = null;
+        return ChangeAsync($"Forgetting {ssid}...", $"{ssid} was forgotten.",
+            ticket => new NetworkRequest(ticket, NetworkAction.WifiForget, ssid));
+    }
+
+    private Task ScanAsync()
+    {
+        ClearMessage();
+        return LoadAsync();
+    }
+
+    private async Task SwitchAsync()
+    {
+        if (chosen is not { } network)
+            return;
+        // A stored network keeps its password, unless a new one was asked for.
+        bool stored = network.StoredId is not null && !needsPassword;
+        (string secret, password, chosen) = (password, "", null);
+        await ChangeAsync($"Switching to {network.Ssid}. This can take a minute.", null, ticket => stored
+            ? new NetworkRequest(ticket, NetworkAction.WifiConnect, StoredId: network.StoredId)
+            : new NetworkRequest(ticket, NetworkAction.WifiJoin, network.Ssid, secret));
+    }
+
+    private static string Strength(int percent) => percent >= 70 ? "strong" : percent >= 45 ? "fair" : "weak";
+
+    private static string Band(string frequency) => frequency.Split(' ')[0] switch
+    {
+        ['2', ..] => "2.4 GHz",
+        ['5', '9', '5' or '6' or '7' or '8' or '9', ..] or ['6' or '7', ..] => "6 GHz",
+        _ => "5 GHz"
+    };
+}

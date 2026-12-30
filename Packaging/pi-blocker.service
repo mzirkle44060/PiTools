@@ -1,0 +1,15 @@
+# Keeps out addresses that guess passwords over SSH. Turned on by the Security page.
+[Unit]
+Description=Block password guessing over SSH (dotnet-linux-utils)
+After=nftables.service
+
+[Service]
+ExecStart=/opt/dotnet-linux-utils/DotnetLinuxUtils run-blocker
+Restart=always
+RestartSec=10
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,17 @@
+# Checks one login as root, answers yes or no, and ends.
+[Unit]
+Description=WebDevKit login check
+CollectMode=inactive-or-failed
+
+[Service]
+ExecStart=/opt/dotnet-linux-utils/DotnetLinuxUtils answer-login
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+RuntimeMaxSec=30
+# Holds the key that signs admin logins.
+StateDirectory=dotnet-linux-utils
+StateDirectoryMode=0700
+ProtectHome=yes
+ProtectSystem=full
+PrivateTmp=yes

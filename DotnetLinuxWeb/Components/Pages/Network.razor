@@ -1,0 +1,136 @@
+@page "/network"
+@attribute [Authorize(Roles = Roles.Admin)]
+@rendermode InteractiveServer
+@inherits NetworkPage
+
+<AppTitle Page="Network" />
+
+<h1 class="h2 mb-1">Network</h1>
+<p class="text-secondary">This machine's own addresses.</p>
+
+<UndoNotice Undo="@Undo" Disabled="@(Busy is not null)" OnKeep="KeepAsync" OnUndone="LoadAsync" />
+<ChangeResult Busy="@Busy" Message="@Message" Failed="@Failed" />
+
+@if (ports is null)
+{
+    <p class="text-secondary">@(Message is null ? "Reading the network..." : "")</p>
+}
+else
+{
+    foreach (var details in ports)
+    {
+        var port = details.Port;
+        <section class="card mb-3">
+            <div class="card-body">
+                <h2 class="h5 d-flex align-items-center gap-2">
+                    @port.Name <span class="text-secondary fw-normal">@(port.IsWifi ? "Wi-Fi" : "Ethernet")</span>
+                    <span class="badge text-bg-@(port.Connected ? "success" : "secondary")">@(port.Connected ? "Connected" : "Not connected")</span>
+                </h2>
+                <dl class="row mb-2">
+                    @if (port.IsWifi && details.Network is not null)
+                    {
+                        <dt class="col-sm-3">Network</dt><dd class="col-sm-9">@details.Network</dd>
+                    }
+                    @if (port.Addresses.Count > 0)
+                    {
+                        <dt class="col-sm-3">Address</dt><dd class="col-sm-9">@string.Join(", ", port.Addresses)</dd>
+                    }
+                    @if (details.Gateway.Length > 0)
+                    {
+                        <dt class="col-sm-3">Gateway</dt><dd class="col-sm-9">@details.Gateway</dd>
+                    }
+                    @if (details.DnsServers.Count > 0)
+                    {
+                        <dt class="col-sm-3">DNS servers</dt><dd class="col-sm-9">@string.Join(", ", details.DnsServers)</dd>
+                    }
+                    @if (details.Settings is { } settings)
+                    {
+                        <dt class="col-sm-3">Setting</dt><dd class="col-sm-9">@(settings.Automatic ? "Automatic" : $"Fixed, {settings.Address}")</dd>
+                    }
+                </dl>
+
+                @if (editing == port.Name)
+                {
+                    <EditForm Model="this" OnSubmit="() => SaveAsync(port)" FormName="@($"address-{port.Name}")">
+                        <div class="form-check">
+                            <input id="automatic" class="form-check-input" type="radio" name="kind" checked="@automatic" @onchange="() => automatic = true" />
+                            <label for="automatic" class="form-check-label">Automatic: the network gives out the address</label>
+                        </div>
+                        <div class="form-check mb-3">
+                            <input id="fixed" class="form-check-input" type="radio" name="kind" checked="@(!automatic)" @onchange="() => automatic = false" />
+                            <label for="fixed" class="form-check-label">Fixed: always use the same address</label>
+                        </div>
+                        @if (!automatic)
+                        {
+                            <label for="address" class="form-label">Address</label>
+                            <input id="address" class="form-control mb-3" required placeholder="192.168.1.20/24" @bind="address" />
+                            <label for="gateway" class="form-label">Gateway</label>
+                            <input id="gateway" class="form-control" placeholder="192.168.1.1" @bind="gateway" />
+                            <p class="form-text">Your router's address. Leave it empty if there is no internet on this network.</p>
+                        }
+                        <label for="dns" class="form-label">DNS servers</label>
+                        <input id="dns" class="form-control mb-3" placeholder="@(automatic ? "The network's own" : "1.1.1.1")" @bind="dns" />
+                        @if (port.IsWifi)
+                        {
+                            <p class="form-text">This only counts for the Wi-Fi network it is connected to now.</p>
+                        }
+                        @if (port.Connected)
+                        {
+                            <p>
+                                If the address changes, this page stops responding. Then open
+                                <strong>https://@(automatic || address.Length == 0 ? "the-new-address" : address.Split('/')[0]):@WebDevKitManager.HttpsPort/network</strong>
+                                or <strong>https://@(Environment.MachineName.ToLowerInvariant()).local:@WebDevKitManager.HttpsPort/network</strong>,
+                                log in, and choose <strong>Keep the change</strong> within 2 minutes. Otherwise the previous address comes back.
+                            </p>
+                        }
+                        <button type="submit" class="btn btn-primary" disabled="@(Busy is not null)">Save</button>
+                        <button type="button" class="btn btn-outline-secondary" @onclick="() => editing = null">Cancel</button>
+                    </EditForm>
+                }
+                else if (details.Settings is null)
+                {
+                    <p class="text-secondary mb-0">@details.Locked</p>
+                }
+                else if (Busy is null && Undo is null)
+                {
+                    <button type="button" class="btn btn-outline-secondary btn-sm" aria-label="@($"Change {port.Name}")" @onclick="() => Edit(details)">Change</button>
+                }
+            </div>
+        </section>
+    }
+}
+
+@code {
+    private IReadOnlyList<PortDetails>? ports;
+    private string? editing;
+    private bool automatic;
+    private string address = "", gateway = "", dns = "";
+
+    protected override async Task LoadAsync()
+    {
+        if (await ReadAsync(NetworkAction.PortStatus) is { Ports: { } read })
+            ports = read;
+    }
+
+    private void Edit(PortDetails details)
+    {
+        ClearMessage();
+        var settings = details.Settings!;
+        editing = details.Port.Name;
+        automatic = settings.Automatic;
+        // Suggests what it uses now, which is the usual reason to fix an address.
+        address = settings.Automatic ? details.Port.Addresses.FirstOrDefault() ?? "" : settings.Address;
+        gateway = settings.Automatic ? details.Gateway : settings.Gateway;
+        dns = string.Join(", ", settings.Automatic && settings.DnsServers.Count == 0 ? [] : settings.DnsServers);
+    }
+
+    private async Task SaveAsync(NetworkPort port)
+    {
+        var settings = new PortSettings(automatic, automatic ? "" : address, automatic ? "" : gateway,
+            dns.Split([',', ' '], StringSplitOptions.RemoveEmptyEntries));
+        if (await ChangeAsync($"Changing {port.Name}. This can take a minute.",
+            port.Connected ? null : $"Saved. It applies when {port.Name} is next connected.",
+            ticket => new NetworkRequest(ticket, NetworkAction.PortSet, Port: port.Name, Address: settings)))
+            editing = null;
+    }
+}

@@ -1,0 +1,14 @@
+Package: dotnet-linux-utils
+Version: {version}
+Architecture: {architecture}
+Maintainer: AstralLab <root@localhost>
+Installed-Size: {size}
+Section: admin
+Priority: optional
+Depends: bash, sudo, grep, systemd, network-manager, hostapd, iw, tmux, htop, restic, rclone, openssh-client, nftables, iproute2, libc6, libpam0g, libgcc-s1, libstdc++6, libssl3 | libssl3t64
+Recommends: freeradius, i2c-tools, nvme-cli, raspi-utils | libraspberrypi-bin
+Description: Commands for looking after a Raspberry Pi over SSH
+ Provides the health, services, disk, wifi, router, radius-users, peek-logs,
+ tmux-keys, voltage, usbstatus, cls, login-screen, webdevkit, network, fan,
+ pins, backup, alerts, updates, pis, machine-history, security, remote, containers, claude-pi and help commands.
+ The .NET runtime is included.

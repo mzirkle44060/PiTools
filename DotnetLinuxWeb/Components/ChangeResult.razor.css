@@ -1,0 +1,11 @@
+/* Stays in view below the top row, because the form it is about can be further down the page. */
+.alert {
+    position: sticky;
+    top: 4.25rem;
+    z-index: 2;
+}
+
+.message {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}

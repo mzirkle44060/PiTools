@@ -1,0 +1,13 @@
+# Turned on by the Alerts page.
+[Unit]
+Description=Email alerts of this machine every 5 minutes (dotnet-linux-utils)
+
+[Timer]
+# Late enough that everything had time to start.
+OnBootSec=3min
+OnUnitInactiveSec=5min
+# When it is turned on long after the start.
+OnActiveSec=1min
+
+[Install]
+WantedBy=timers.target

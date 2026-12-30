@@ -1,0 +1,97 @@
+.chart {
+    --blue: #257de0;
+    --orange: #f47230;
+}
+
+.key {
+    display: inline-block;
+    width: 1rem;
+    height: 0;
+    margin-right: 0.15rem;
+    border-top: 2px solid;
+    vertical-align: middle;
+}
+
+.key.blue { border-color: var(--blue); }
+.key.orange { border-color: var(--orange); }
+
+.frame {
+    display: grid;
+    grid-template: 10rem 1.5rem / 3.6rem minmax(0, 1fr);
+    border-radius: 0.25rem;
+}
+
+.scale,
+.plot,
+.times {
+    position: relative;
+}
+
+.times {
+    grid-column: 2;
+}
+
+.scale span,
+.times span,
+.limit-name {
+    position: absolute;
+    font-size: 0.75rem;
+    line-height: 1;
+    white-space: nowrap;
+    color: var(--bs-secondary-color);
+}
+
+.scale span {
+    right: 0.5rem;
+    transform: translateY(50%);
+}
+
+.times span {
+    top: 0.5rem;
+    transform: translateX(-50%);
+}
+
+svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+svg * {
+    fill: none;
+    vector-effect: non-scaling-stroke;
+}
+
+.grid { stroke: #e6e8ea; stroke-width: 1px; }
+.limit { stroke: var(--bs-secondary-color); stroke-width: 1.5px; stroke-dasharray: 6 4; }
+.limit-name { right: 0.25rem; padding: 0.15rem; background: rgb(255 255 255 / 0.8); }
+.line { stroke-width: 2px; stroke-linejoin: round; stroke-linecap: round; }
+.line.blue { stroke: var(--blue); }
+.line.orange { stroke: var(--orange); }
+.band { opacity: 0.15; }
+.band.blue { fill: var(--blue); }
+.band.orange { fill: var(--orange); }
+
+.cross {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: var(--bs-secondary-color);
+    pointer-events: none;
+}
+
+.tip {
+    position: absolute;
+    top: 0;
+    z-index: 1;
+    padding: 0.35rem 0.6rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 0.375rem;
+    background: white;
+    box-shadow: 0 0.125rem 0.5rem rgb(0 0 0 / 0.15);
+    font-size: 0.8rem;
+    white-space: nowrap;
+    pointer-events: none;
+}

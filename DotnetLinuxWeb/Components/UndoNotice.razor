@@ -1,0 +1,66 @@
+@implements IDisposable
+
+@if (Undo is not null)
+{
+    var left = end - DateTime.UtcNow;
+    <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2 undo" role="alert">
+        <span class="me-auto">
+            Can you still reach this machine? If you don't keep the change, it undoes itself in
+            <strong>@(left > TimeSpan.Zero ? $"{left:m\\:ss}" : "a moment")</strong>: @Undo.What.
+        </span>
+        <button type="button" class="btn btn-success" disabled="@Disabled" @onclick="OnKeep">Keep the change</button>
+    </div>
+}
+
+@code {
+    private readonly CancellationTokenSource stop = new();
+    private DateTime end;
+    private bool counting;
+
+    [Parameter, EditorRequired] public PendingUndo? Undo { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback OnKeep { get; set; }
+
+    /// <summary>Called some time after the change undid itself, to read everything again.</summary>
+    [Parameter] public EventCallback OnUndone { get; set; }
+
+    private PendingUndo? shown;
+
+    protected override void OnParametersSet()
+    {
+        // Only counts from a new reading, not every time the page around it changes.
+        if (Undo == shown)
+            return;
+        shown = Undo;
+        end = DateTime.UtcNow + (Undo?.Left ?? TimeSpan.Zero);
+        if (Undo is not null && !counting && RendererInfo.IsInteractive)
+            _ = CountDownAsync(stop.Token);
+    }
+
+    private async Task CountDownAsync(CancellationToken closed)
+    {
+        counting = true;
+        try
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+            while (Undo is not null && await timer.WaitForNextTickAsync(closed))
+            {
+                // Allows some time for the previous connection to come back.
+                if (!Disabled && DateTime.UtcNow > end + TimeSpan.FromSeconds(15))
+                    await InvokeAsync(OnUndone.InvokeAsync);
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
+        {
+            // The page was closed.
+        }
+        counting = false;
+    }
+
+    public void Dispose()
+    {
+        stop.Cancel();
+        stop.Dispose();
+    }
+}

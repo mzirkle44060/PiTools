@@ -1,0 +1,543 @@
+@page "/backups"
+@attribute [Authorize(Roles = Roles.Admin)]
+@rendermode InteractiveServer
+@inherits HelperPage<BackupRequest, BackupReply>
+@inject IBackupControl Control
+@inject MachineMonitor Monitor
+
+<AppTitle Page="Backups" />
+
+<h1 class="h2 mb-3">Backups</h1>
+
+<ChangeResult Busy="@Busy" Message="@Message" Failed="@Failed" />
+
+@if (overview is null)
+{
+    <p class="text-secondary">@(Message is null ? "Reading the backups..." : "")</p>
+}
+else
+{
+    @if (overview.Destinations.Count > 0 && !overview.PasswordSaved)
+    {
+        <div class="alert alert-warning">
+            <strong>Save the recovery password.</strong> The backups are encrypted. If this machine breaks, only that password opens them.
+            <button type="button" class="btn btn-sm btn-outline-dark ms-2" disabled="@(Busy is not null)" @onclick="ShowPasswordAsync">Show it</button>
+        </div>
+    }
+
+    <section class="card mb-3">
+        <div class="card-body">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                <h2 class="h5 mb-0 me-auto">Where they go</h2>
+                @if (overview.Destinations.Count > 0)
+                {
+                    <button type="button" class="btn btn-primary btn-sm" disabled="@(Busy is not null || overview.Running || overview.Restoring)" @onclick="RunAsync">
+                        @(overview.Running ? "Backing up..." : "Back up now")
+                    </button>
+                }
+            </div>
+            @if (overview.Destinations.Count == 0)
+            {
+                <p>Nothing is backed up yet. Choose a place for the backups, and the first one can start.</p>
+            }
+            else
+            {
+                <ul class="list-group mb-3">
+                    @foreach (var destination in overview.Destinations)
+                    {
+                        var (level, text) = Describe(destination);
+                        <li class="list-group-item" @key="destination.Id">
+                            <div class="d-flex align-items-start gap-2">
+                                <div class="me-auto">
+                                    <strong>@destination.Name</strong> <span class="text-secondary">@destination.Folder</span>
+                                    <div class="@(level switch { HealthLevel.Problem => "text-danger", HealthLevel.Warning => "text-warning-emphasis", _ => "" })">@text</div>
+                                </div>
+                                @if (removing == destination.Id)
+                                {
+                                    <span class="small">The backups there stay.</span>
+                                    <button type="button" class="btn btn-danger btn-sm" disabled="@(Busy is not null)" @onclick="() => RemoveAsync(destination)">Remove</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => removing = null">Cancel</button>
+                                }
+                                else
+                                {
+                                    <button type="button" class="btn btn-outline-danger btn-sm" disabled="@(Busy is not null)" aria-label="@($"Remove {destination.Name}")" @onclick="() => removing = destination.Id">Remove...</button>
+                                }
+                            </div>
+                        </li>
+                    }
+                </ul>
+            }
+
+            @if (place is null)
+            {
+                <button type="button" class="btn btn-outline-primary btn-sm" disabled="@(Busy is not null)" @onclick="StartAdding">Add a place...</button>
+            }
+            else
+            {
+                <EditForm Model="this" OnSubmit="AddAsync" FormName="place" class="border rounded p-3">
+                    <div class="mb-3">
+                        <label class="form-label" for="place">Kind of place</label>
+                        <select id="place" class="form-select" @bind="place" @bind:after="PlaceChosen">
+                            @foreach (var (value, name) in Places)
+                            {
+                                <option value="@value">@name</option>
+                            }
+                        </select>
+                    </div>
+                    @switch (Enum.Parse<BackupPlace>(place))
+                    {
+                        case BackupPlace.Drive:
+                            @if (overview.Drives.Count == 0)
+                            {
+                                <p class="alert alert-secondary">No other drive is mounted. Plug one in, and mount it so that it is there after a restart too, with a line in /etc/fstab.</p>
+                            }
+                            else
+                            {
+                                <div class="mb-3">
+                                    <label class="form-label" for="drive">Drive</label>
+                                    <select id="drive" class="form-select" @bind="share">
+                                        @foreach (var drive in overview.Drives)
+                                        {
+                                            <option value="@drive.MountPoint">@drive.MountPoint, @HealthReader.FormatSize(drive.FreeBytes) free of @HealthReader.FormatSize(drive.TotalBytes)</option>
+                                        }
+                                    </select>
+                                </div>
+                            }
+                            break;
+
+                        case BackupPlace.Pi:
+                            <p>First let this machine in: run this on the other one, as the user that you enter below. It only gives access to files, not to commands.</p>
+                            <pre class="border rounded bg-body-tertiary p-2 small command">@AcceptKeyCommand</pre>
+                            <div class="row g-3 mb-3">
+                                <div class="col-sm-6"><label class="form-label" for="address">Name or address</label><input id="address" class="form-control" required autocomplete="off" placeholder="10.0.0.20" @bind="address" /></div>
+                                <div class="col-sm-6"><label class="form-label" for="login">User there</label><input id="login" class="form-control" required autocomplete="off" placeholder="pi" @bind="user" /></div>
+                            </div>
+                            break;
+
+                        case BackupPlace.Share:
+                            <p>Works with a shared folder on a Windows PC, or a NAS. On Windows, it is easiest to make a local user with a password just for this, and to give that user the right to change the folder.</p>
+                            <div class="row g-3 mb-3">
+                                <div class="col-sm-6"><label class="form-label" for="address">Name or address</label><input id="address" class="form-control" required autocomplete="off" placeholder="10.0.0.20" @bind="address" /></div>
+                                <div class="col-sm-6"><label class="form-label" for="share">Name of the share</label><input id="share" class="form-control" required autocomplete="off" placeholder="Backups" @bind="share" /></div>
+                                <div class="col-sm-6"><label class="form-label" for="login">User there</label><input id="login" class="form-control" required autocomplete="off" @bind="user" /></div>
+                                <div class="col-sm-6"><label class="form-label" for="secret">Password</label><input id="secret" type="password" class="form-control" required autocomplete="new-password" @bind="secret" /></div>
+                            </div>
+                            break;
+
+                        case BackupPlace.OneDrive or BackupPlace.GoogleDrive:
+                            bool google = place == nameof(BackupPlace.GoogleDrive);
+                            <ol>
+                                <li>On your PC, install rclone, and open a new window afterwards: <code>winget install Rclone.Rclone</code></li>
+                                @if (google)
+                                {
+                                    <li>
+                                        Better, but optional: <a href="https://rclone.org/drive/#making-your-own-client-id" target="_blank" rel="noopener">make your own client ID</a>.
+                                        Google makes the shared one very slow from April 2027.
+                                        <div class="row g-2 my-1">
+                                            <div class="col-sm-6"><input class="form-control form-control-sm" autocomplete="off" placeholder="Client ID" aria-label="Client ID" @bind="clientId" /></div>
+                                            <div class="col-sm-6"><input type="password" class="form-control form-control-sm" autocomplete="new-password" placeholder="Client secret" aria-label="Client secret" @bind="clientSecret" /></div>
+                                        </div>
+                                    </li>
+                                }
+                                <li>Run this on your PC, and sign in in the browser window that opens: <pre class="border rounded bg-body-tertiary p-2 small command mt-1">@(google ? GoogleCommand : "rclone authorize \"onedrive\"")</pre></li>
+                                <li>Copy what it prints between the two arrows, and paste it here within the hour.</li>
+                            </ol>
+                            <div class="mb-3">
+                                <label class="form-label" for="secret">What rclone printed</label>
+                                <textarea id="secret" class="form-control font-monospace small" rows="4" required autocomplete="off" spellcheck="false" @bind="secret"></textarea>
+                                @if (google)
+                                {
+                                    <div class="form-text">This machine will only see files that it put there itself.</div>
+                                }
+                            </div>
+                            break;
+
+                        default:
+                            bool s3 = place == nameof(BackupPlace.S3);
+                            <p>@(s3 ? "For Amazon S3, Cloudflare R2, Wasabi, MinIO and others like them." : "Make a bucket and an application key for it at Backblaze.")</p>
+                            <div class="row g-3 mb-3">
+                                @if (s3)
+                                {
+                                    <div class="col-sm-6"><label class="form-label" for="address">Endpoint</label><input id="address" class="form-control" required autocomplete="off" placeholder="s3.us-east-1.amazonaws.com" @bind="address" /></div>
+                                }
+                                <div class="col-sm-6"><label class="form-label" for="share">Bucket</label><input id="share" class="form-control" required autocomplete="off" @bind="share" /></div>
+                                <div class="col-sm-6"><label class="form-label" for="login">@(s3 ? "Access key ID" : "Key ID")</label><input id="login" class="form-control" required autocomplete="off" @bind="user" /></div>
+                                <div class="col-sm-6"><label class="form-label" for="secret">@(s3 ? "Secret access key" : "Application key")</label><input id="secret" type="password" class="form-control" required autocomplete="new-password" @bind="secret" /></div>
+                            </div>
+                            break;
+                    }
+                    <div class="mb-3">
+                        <label class="form-label" for="folder">Folder there</label>
+                        <input id="folder" class="form-control" required autocomplete="off" @bind="folder" />
+                        <div class="form-text">Every machine needs a folder of its own. To get at the backups of an earlier installation, enter its folder.</div>
+                    </div>
+                    <button type="submit" class="btn btn-primary" disabled="@(Busy is not null || place == nameof(BackupPlace.Drive) && overview.Drives.Count == 0)">Test and add</button>
+                    <button type="button" class="btn btn-outline-secondary" @onclick="StopAdding">Cancel</button>
+                </EditForm>
+            }
+        </div>
+    </section>
+
+    <section class="card mb-3">
+        <div class="card-body">
+            <h2 class="h5">What and when</h2>
+            <EditForm Model="this" OnSubmit="SavePlanAsync" FormName="plan">
+                <div class="form-check"><input id="settings" type="checkbox" class="form-check-input" @bind="settings" /><label class="form-check-label" for="settings">This machine's settings, and the list of installed packages</label></div>
+                <div class="form-check"><input id="homes" type="checkbox" class="form-check-input" @bind="homes" /><label class="form-check-label" for="homes">Home folders</label></div>
+                <div class="form-check"><input id="databases" type="checkbox" class="form-check-input" @bind="databases" />
+                    <label class="form-check-label" for="databases">Databases@(overview.Databases.Count == 0 ? " (none running now)" : $": {string.Join(", ", overview.Databases.Select(d => d.Name))}")</label></div>
+                @if (databases)
+                {
+                    foreach (var database in overview.Databases.Where(d => d.Problem is not null))
+                    {
+                        <div class="ms-4 small text-warning-emphasis">@database.Name can't be backed up yet: @(database.Problem).</div>
+                    }
+                }
+                <div class="my-3">
+                    <label class="form-label" for="folders">Other folders, one on each line</label>
+                    <textarea id="folders" class="form-control font-monospace" rows="3" spellcheck="false" placeholder="/mnt/data/photos" @bind="folders"></textarea>
+                    <div class="form-text">Don't add the files of a running database here. Copies of them can be useless.</div>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                    <div class="form-check mb-0"><input id="scheduled" type="checkbox" class="form-check-input" @bind="scheduled" /><label class="form-check-label" for="scheduled">Every day at</label></div>
+                    <input type="time" class="form-control w-auto" required disabled="@(!scheduled)" aria-label="Time" @bind="time" />
+                    <span class="text-secondary small">If the machine is off then, it catches up at the next start.</span>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                    Keep one for each of the last
+                    <input type="number" class="form-control number" min="1" max="365" required aria-label="Days" @bind="daily" /> days,
+                    <input type="number" class="form-control number" min="0" max="520" required aria-label="Weeks" @bind="weekly" /> weeks and
+                    <input type="number" class="form-control number" min="0" max="120" required aria-label="Months" @bind="monthly" /> months
+                </div>
+                <button type="submit" class="btn btn-primary" disabled="@(Busy is not null)">Save</button>
+            </EditForm>
+        </div>
+    </section>
+
+    <section class="card mb-3">
+        <div class="card-body">
+            <h2 class="h5">Get files back</h2>
+            <p>They go to a new folder in @BackupManager.RestoredFolder, so nothing is overwritten.</p>
+            @if (overview.Restore is { } restore)
+            {
+                <p class="alert alert-@(overview.Restoring ? "info" : restore.Problem is not null || restore.Finished is null ? "danger" : "success")" role="status">
+                    @(overview.Restoring ? $"Bringing back {What(restore.Path)}..."
+                        : restore.Problem is not null ? $"Bringing back {What(restore.Path)} failed. {restore.Problem}"
+                        : restore.Finished is null ? $"Bringing back {What(restore.Path)} was cut off."
+                        : $"{HealthReader.Capitalize(What(restore.Path))} is back, in {restore.Target}{restore.Path}")
+                </p>
+            }
+            @if (overview.Destinations.Count == 0)
+            {
+                <p class="text-secondary mb-0">To get at the backups of an earlier installation, enter its password under Recovery password, then add the place where they are.</p>
+            }
+            else if (snapshots is null)
+            {
+                <div class="d-flex flex-wrap gap-2">
+                    @foreach (var destination in overview.Destinations)
+                    {
+                        <button type="button" class="btn btn-outline-primary btn-sm" disabled="@(Busy is not null)" @onclick="() => OpenAsync(destination.Id)">Look in @destination.Name</button>
+                    }
+                </div>
+            }
+            else if (snapshots.Count == 0)
+            {
+                <p class="mb-0">There are no backups there yet.</p>
+            }
+            else
+            {
+                <div class="d-flex flex-wrap align-items-end gap-2 mb-3">
+                    <div>
+                        <label class="form-label" for="snapshot">Backup from</label>
+                        <select id="snapshot" class="form-select" value="@snapshot" @onchange="e => ChooseAsync((string)e.Value!)">
+                            @foreach (var s in snapshots)
+                            {
+                                <option value="@s.Id">@s.Time.ToLocalTime().ToString("dddd, MMMM d yyyy, HH:mm", System.Globalization.CultureInfo.InvariantCulture)</option>
+                            }
+                        </select>
+                    </div>
+                    <button type="button" class="btn btn-outline-secondary" disabled="@(Busy is not null)" @onclick="CloseSnapshots">Close</button>
+                </div>
+                <nav aria-label="Folder" class="mb-2">
+                    <button type="button" class="btn btn-link p-0" disabled="@(Busy is not null)" @onclick='() => BrowseAsync("")'>Everything</button>
+                    @{ string soFar = ""; }
+                    @foreach (string part in path.Split('/', StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        soFar += "/" + part;
+                        string to = soFar;
+                        <text> / </text><button type="button" class="btn btn-link p-0" disabled="@(Busy is not null)" @onclick="() => BrowseAsync(to)">@part</button>
+                    }
+                </nav>
+                <div class="table-responsive entries border rounded mb-3">
+                    <table class="table table-sm align-middle mb-0">
+                        <tbody>
+                            @foreach (var entry in entries)
+                            {
+                                <tr @key="entry.Path">
+                                    <td>
+                                        @if (entry.IsFolder)
+                                        {
+                                            <button type="button" class="btn btn-link p-0 text-start" disabled="@(Busy is not null)" @onclick="() => BrowseAsync(entry.Path)">@entry.Name/</button>
+                                        }
+                                        else
+                                        {
+                                            @entry.Name
+                                        }
+                                    </td>
+                                    <td class="text-end text-nowrap">@(entry.IsFolder ? "" : HealthReader.FormatSize(entry.Bytes))</td>
+                                    <td class="text-secondary text-nowrap">@entry.Modified.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+                                    <td class="text-end"><button type="button" class="btn btn-outline-primary btn-sm text-nowrap" disabled="@(Busy is not null || overview.Restoring || overview.Running)" aria-label="@($"Get back {entry.Name}")" @onclick="() => RestoreAsync(entry.Path)">Get back</button></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                @if (cut)
+                {
+                    <p class="small text-secondary">There is more in this folder than is shown.</p>
+                }
+                <button type="button" class="btn btn-outline-primary btn-sm" disabled="@(Busy is not null || overview.Restoring || overview.Running)" @onclick="() => RestoreAsync(path)">Get back @(path == "" ? "everything" : $"all of {path}")</button>
+            }
+        </div>
+    </section>
+
+    <section class="card mb-3">
+        <div class="card-body">
+            <h2 class="h5">Recovery password</h2>
+            <p>The backups are encrypted, so nobody can read them on a lost drive or in the cloud. This password opens them. Keep it in your password manager or on paper, not only on this machine: <strong>without it, the backups are lost.</strong></p>
+            @if (password is not null)
+            {
+                <p class="fs-5 font-monospace user-select-all" id="password">@password</p>
+                <button type="button" class="btn btn-primary btn-sm" disabled="@(Busy is not null)" @onclick="PasswordSavedAsync">I saved it</button>
+            }
+            else
+            {
+                <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@(Busy is not null)" @onclick="ShowPasswordAsync">Show it</button>
+            }
+            @if (overview.Destinations.Count == 0)
+            {
+                <EditForm Model="this" OnSubmit="SetPasswordAsync" FormName="password" class="mt-3">
+                    <label class="form-label" for="old-password">Or use the one of an earlier installation</label>
+                    <div class="d-flex gap-2">
+                        <input id="old-password" type="password" class="form-control" required autocomplete="off" @bind="oldPassword" />
+                        <button type="submit" class="btn btn-outline-primary" disabled="@(Busy is not null)">Use</button>
+                    </div>
+                </EditForm>
+            }
+        </div>
+    </section>
+}
+
+@code {
+    private static readonly (BackupPlace Value, string Name)[] Places =
+    [
+        (BackupPlace.Drive, "Drive on this machine (USB, SSD or SD card)"), (BackupPlace.Pi, "Another Pi or Linux machine (SSH)"),
+        (BackupPlace.Share, "Windows PC or NAS (shared folder)"), (BackupPlace.OneDrive, "OneDrive"), (BackupPlace.GoogleDrive, "Google Drive"),
+        (BackupPlace.B2, "Backblaze B2"), (BackupPlace.S3, "Amazon S3 or similar")
+    ];
+
+    private BackupOverview? overview;
+    private bool watching;
+
+    // The place that is being added. The kind is text, because that is what a select holds.
+    private string? place;
+    private string address = "", user = "", share = "", secret = "", folder = "", clientId = "", clientSecret = "";
+    private string? removing;
+
+    private bool settings, homes, databases, scheduled;
+    private string folders = "";
+    private TimeOnly time;
+    private int daily, weekly, monthly;
+
+    private string? password;
+    private string oldPassword = "";
+
+    private string? opened;
+    private IReadOnlyList<BackupSnapshot>? snapshots;
+    private string snapshot = "", path = "";
+    private IReadOnlyList<BackupEntry> entries = [];
+    private bool cut;
+
+    private string AcceptKeyCommand =>
+        $"mkdir -p ~/.ssh && echo 'restrict,command=\"internal-sftp\" {overview!.PublicKey}' >> ~/.ssh/authorized_keys";
+
+    // Asks Google only for access to the files that rclone makes itself.
+    private string GoogleCommand
+    {
+        get
+        {
+            var values = new Dictionary<string, string> { ["scope"] = "drive.file" };
+            if (clientId.Trim() != "" && clientSecret.Trim() != "")
+                (values["client_id"], values["client_secret"]) = (clientId.Trim(), clientSecret.Trim());
+            string blob = Convert.ToBase64String(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(values)).TrimEnd('=');
+            return $"rclone authorize \"drive\" \"{blob}\"";
+        }
+    }
+
+    protected override Task<BackupReply> SendAsync(BackupRequest request, CancellationToken cancellationToken) =>
+        Control.AskAsync(request, cancellationToken);
+
+    protected override BackupReply Unavailable => new(false, "This machine can't manage its backups right now.");
+
+    protected override async Task LoadAsync()
+    {
+        if (await ReadAsync(ticket => new BackupRequest(ticket, BackupAction.Status)) is not { Overview: { } read })
+            return;
+        // Keeps what is being typed when something else on the page was changed.
+        if (overview is null || !Same(read.Plan, overview.Plan))
+            Fill(read.Plan);
+        overview = read;
+        if ((read.Running || read.Restoring) && !watching)
+            _ = WatchAsync();
+    }
+
+    /// <summary>Reads the page again now and then until nothing runs any more.</summary>
+    private async Task WatchAsync()
+    {
+        watching = true;
+        try
+        {
+            while (overview is { Running: true } or { Restoring: true })
+            {
+                await Task.Delay(TimeSpan.FromSeconds(4), Closed);
+                if (Busy is not null)
+                    continue;
+                await LoadAsync();
+                if (overview is { Running: false, Restoring: false })
+                    Monitor.Forget();
+                StateHasChanged();
+            }
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
+        {
+            // The page was closed.
+        }
+        finally
+        {
+            watching = false;
+        }
+    }
+
+    private (HealthLevel Level, string Text) Describe(BackupDestination destination)
+    {
+        if (overview!.Report.Results.FirstOrDefault(r => r.Id == destination.Id) is not { } result)
+            return (HealthLevel.Ok, "No backup yet");
+        if (overview.Running && result.Unfinished)
+            return (HealthLevel.Ok, $"Running for {HealthReader.FormatDuration(DateTimeOffset.Now - result.Started!.Value)}");
+        var check = (overview.Report with { Results = [result] }).Check(overview.Running, DateTimeOffset.Now).FirstOrDefault();
+        if (check is null)
+            return (HealthLevel.Ok, "No backup yet");
+        return check.Level == HealthLevel.Ok
+            ? (check.Level, $"Good. {check.Value} in {result.Files:N0} files. {HealthReader.FormatSize(result.NewBytes)} was new.")
+            : (check.Level, check.Value);
+    }
+
+    private static string What(string path) => path == "" ? "everything" : path;
+
+    // The lists are compared by what is in them.
+    private static bool Same(BackupPlan a, BackupPlan b) => a.Folders.SequenceEqual(b.Folders) && a == b with { Folders = a.Folders };
+
+    private void Fill(BackupPlan plan)
+    {
+        (settings, homes, databases, scheduled, time) = (plan.Settings, plan.Homes, plan.Databases, plan.Scheduled,
+            TimeOnly.Parse(plan.Time, System.Globalization.CultureInfo.InvariantCulture));
+        (daily, weekly, monthly) = (plan.Daily, plan.Weekly, plan.Monthly);
+        folders = string.Join('\n', plan.Folders);
+    }
+
+    private void StartAdding()
+    {
+        ClearMessage();
+        StopAdding();
+        (place, folder) = (nameof(BackupPlace.Drive), $"pi-backup/{Environment.MachineName}");
+        PlaceChosen();
+    }
+
+    // What was typed for one kind of place means nothing for another.
+    private void PlaceChosen()
+    {
+        address = user = secret = clientId = clientSecret = "";
+        share = place == nameof(BackupPlace.Drive) ? overview!.Drives.FirstOrDefault()?.MountPoint ?? "" : "";
+    }
+
+    private void StopAdding()
+    {
+        place = null;
+        address = user = share = secret = folder = clientId = clientSecret = "";
+    }
+
+    private async Task AddAsync()
+    {
+        var entered = new NewBackupDestination(Enum.Parse<BackupPlace>(place!), folder, address, user, share, secret, clientId, clientSecret);
+        if (await ChangeAsync("Trying it...", null, ticket => new BackupRequest(ticket, BackupAction.DestinationAdd, Destination: entered)))
+            StopAdding();
+    }
+
+    private async Task RemoveAsync(BackupDestination destination)
+    {
+        if (opened == destination.Id)
+            CloseSnapshots();
+        await ChangeAsync("Removing it...", $"{destination.Name} was removed. The backups there stay.",
+            ticket => new BackupRequest(ticket, BackupAction.DestinationRemove, Id: destination.Id));
+        removing = null;
+        Monitor.Forget();
+    }
+
+    private Task RunAsync() => ChangeAsync("Starting...", "The backup runs in the background. You can leave this page.",
+        ticket => new BackupRequest(ticket, BackupAction.Run));
+
+    private Task SavePlanAsync()
+    {
+        var plan = new BackupPlan(settings, homes, databases, folders.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries),
+            scheduled, time.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture), daily, weekly, monthly);
+        return ChangeAsync("Saving...", "Saved.", ticket => new BackupRequest(ticket, BackupAction.PlanSet, Plan: plan));
+    }
+
+    private async Task ShowPasswordAsync() =>
+        password = (await ReadAsync(ticket => new BackupRequest(ticket, BackupAction.PasswordShow)))?.Password;
+
+    private async Task PasswordSavedAsync()
+    {
+        if (await ChangeAsync("Saving...", "Good. You can always look at it here again.", ticket => new BackupRequest(ticket, BackupAction.PasswordSaved)))
+            password = null;
+    }
+
+    private async Task SetPasswordAsync()
+    {
+        if (await ChangeAsync("Saving...", "That password is used now. Next, add the place where the backups are.",
+            ticket => new BackupRequest(ticket, BackupAction.PasswordSet, Password: oldPassword)))
+            (oldPassword, password) = ("", null);
+    }
+
+    private async Task OpenAsync(string id)
+    {
+        opened = id;
+        BackupReply? read = null;
+        if (await ChangeAsync("Looking for backups...", null, ticket => new BackupRequest(ticket, BackupAction.Snapshots, Id: id), r => read = r))
+        {
+            snapshots = read!.Snapshots;
+            if (snapshots!.Count > 0)
+                await ChooseAsync(snapshots[0].Id);
+        }
+    }
+
+    private Task ChooseAsync(string id)
+    {
+        snapshot = id;
+        return BrowseAsync("");
+    }
+
+    private async Task BrowseAsync(string to)
+    {
+        await ChangeAsync("Opening the folder...", null, ticket => new BackupRequest(ticket, BackupAction.Browse, Id: opened, Snapshot: snapshot, Path: to), reply =>
+        {
+            if (reply.Entries is not null)
+                (entries, cut, path) = (reply.Entries, reply.Cut, to);
+        });
+    }
+
+    private void CloseSnapshots() => (snapshots, opened, entries, path) = (null, null, [], "");
+
+    private Task RestoreAsync(string what) => ChangeAsync("Starting...", null,
+        ticket => new BackupRequest(ticket, BackupAction.Restore, Id: opened, Snapshot: snapshot, Path: what));
+}

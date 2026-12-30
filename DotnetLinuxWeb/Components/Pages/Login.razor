@@ -1,0 +1,125 @@
+@page "/login"
+@layout LoginLayout
+@attribute [AllowAnonymous]
+@using System.ComponentModel.DataAnnotations
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Authentication
+@using Microsoft.AspNetCore.Authentication.Cookies
+@inject IAccountChecker Accounts
+@inject LoginGuard Guard
+@inject NavigationManager Navigation
+@inject ILogger<Login> Logger
+
+<AppTitle Page="Log in" />
+
+<p class="text-secondary mb-1">@AppTitle.Name</p>
+<h1 class="h3 mb-1">@Environment.MachineName</h1>
+<p class="text-secondary mb-4">Log in with your account on this machine.</p>
+
+@if (Accounts is DevelopmentAccountChecker)
+{
+    <p class="alert alert-warning">Development on Windows: use <strong>dev</strong> with the password <strong>dev</strong>.</p>
+}
+@if (HttpContext.User.Identity is { IsAuthenticated: true, Name: string current } && problem is null)
+{
+    <p class="alert alert-info">You're logged in as <strong>@current</strong>, which can't open that page. Log in as an admin, or <a href="/">go back to the start</a>.</p>
+}
+@if (problem is not null)
+{
+    <p class="alert alert-danger" role="alert">@problem</p>
+}
+
+<EditForm Model="Input" FormName="login" OnValidSubmit="LogInAsync">
+    <DataAnnotationsValidator />
+    <div class="mb-3">
+        <label for="user" class="form-label">Name</label>
+        <InputText id="user" @bind-Value="Input.User" class="form-control" autocomplete="username" autocapitalize="none" spellcheck="false" autofocus />
+        <ValidationMessage For="() => Input.User" class="text-danger" />
+    </div>
+    <div class="mb-4">
+        <label for="password" class="form-label">Password</label>
+        <InputText id="password" type="password" @bind-Value="Input.Password" class="form-control" autocomplete="current-password" />
+        <ValidationMessage For="() => Input.Password" class="text-danger" />
+    </div>
+    <button type="submit" class="btn btn-primary w-100">Log in</button>
+</EditForm>
+
+@code {
+    private string? problem;
+
+    // This page is always rendered on the server for each request, so there is one.
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromForm]
+    private LoginInput Input { get; set; } = default!;
+
+    [SupplyParameterFromQuery]
+    private string? ReturnUrl { get; set; }
+
+    protected override void OnInitialized() => Input ??= new();
+
+    private async Task LogInAsync()
+    {
+        string password = Input.Password;
+        // Never send a password back to the browser, even one that was wrong.
+        Input.Password = "";
+
+        var remote = HttpContext.Connection.RemoteIpAddress;
+        string address = (remote is { IsIPv4MappedToIPv6: true } ? remote.MapToIPv4() : remote)?.ToString() ?? "unknown";
+        if (Guard.Begin(remote, Input.User) is { } wait)
+        {
+            Logger.LogWarning("Login refused without checking, too many wrong passwords. Address: {Address}", address);
+            int minutes = (int)Math.Ceiling(wait.TotalMinutes);
+            problem = $"Too many wrong passwords. Try again in {minutes} minute{(minutes == 1 ? "" : "s")}.";
+            return;
+        }
+
+        LoginResult result;
+        try
+        {
+            result = await Accounts.CheckAsync(new LoginRequest(Input.User, password, address), HttpContext.RequestAborted);
+        }
+        catch (Exception ex) when (ex is IOException or System.Net.Sockets.SocketException or OperationCanceledException)
+        {
+            Logger.LogError(ex, "The login helper can't be reached");
+            problem = "This machine can't check logins right now.";
+            return;
+        }
+
+        if (!result.Accepted)
+        {
+            // Without the name, because people sometimes type their password there by mistake.
+            Logger.LogWarning("Login failed. Address: {Address}", address);
+            problem = "That name and password don't match an account that can log in here.";
+            return;
+        }
+
+        Guard.Succeeded(remote, Input.User);
+        Logger.LogInformation("{User} logged in. Address: {Address}", Input.User, address);
+
+        List<Claim> claims = [new(ClaimTypes.Name, Input.User)];
+        if (result.AdminTicket is not null)
+        {
+            claims.Add(new(ClaimTypes.Role, Roles.Admin));
+            claims.Add(new(Roles.TicketClaim, result.AdminTicket));
+        }
+        await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme,
+            new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme)));
+
+        Navigation.NavigateTo(IsLocal(ReturnUrl) ? ReturnUrl! : "/");
+    }
+
+    // Otherwise a crafted link could send people to another site after logging in here.
+    private static bool IsLocal(string? url) =>
+        url is ['/', ..] && url is not ['/', '/' or '\\', ..] && !url.Any(char.IsControl);
+
+    private sealed class LoginInput
+    {
+        [Required(ErrorMessage = "Enter your name."), StringLength(32)]
+        public string User { get; set; } = "";
+
+        [Required(ErrorMessage = "Enter your password."), StringLength(512)]
+        public string Password { get; set; } = "";
+    }
+}

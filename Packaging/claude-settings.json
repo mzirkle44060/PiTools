@@ -1,0 +1,51 @@
+{
+  "permissions": {
+    "defaultMode": "default",
+    "disableBypassPermissionsMode": "disable",
+    "allow": [
+      "Bash(help)",
+      "Bash(health)",
+      "Bash(services)",
+      "Bash(services log *)",
+      "Bash(fan)",
+      "Bash(backup)",
+      "Bash(pins)",
+      "Bash(alerts)",
+      "Bash(remote)",
+      "Bash(machine-history*)",
+      "Bash(updates)",
+      "Bash(voltage)",
+      "Bash(usbstatus)",
+      "Bash(systemctl list-units)",
+      "Bash(systemctl list-timers)",
+      "Bash(systemctl --failed)",
+      "Bash(df *)",
+      "Bash(free *)",
+      "Bash(uptime)",
+      "Bash(ps *)",
+      "Bash(lsblk *)",
+      "Bash(uname *)",
+      "Bash(ip addr)",
+      "Bash(ip route)",
+      "Bash(apt list --installed)",
+      "Bash(apt list --upgradable)",
+      "Bash(dpkg -l)",
+      "Bash(vcgencmd measure_temp)",
+      "Bash(vcgencmd get_throttled)"
+    ],
+    "ask": [
+      "Bash(sudo *)"
+    ],
+    "deny": [
+      "Bash(/usr/bin/sudo *)",
+      "Bash(su *)",
+      "Bash(pkexec *)",
+      "Bash(tmux *)",
+      "Bash(*backup password*)",
+      "Read(~/.ssh/**)",
+      "Read(~/.claude/.credentials.json)",
+      "Read(~/.config/dotnet-linux-utils/**)"
+    ]
+  },
+  "disableAutoMode": "disable"
+}

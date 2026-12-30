@@ -1,0 +1,11 @@
+# Where the web app asks to manage the backups. Only the web app can connect.
+[Unit]
+Description=WebDevKit backup control
+PartOf=webdevkit.service
+
+[Socket]
+ListenStream=/run/webdevkit-backup.sock
+SocketGroup=webdevkit
+SocketMode=0660
+Accept=yes
+MaxConnections=8
