@@ -6,7 +6,7 @@ using System.Text;
 namespace DotnetBash;
 
 /// <summary>
-/// Proof that an admin logged in, which the web app can keep and show but not make. The login helper hands one out, and
+/// Proof that somebody logged in, which the web app can keep and show but not make. The login helper hands one out, and
 /// the service helper checks it. Only root can read the key that signs them.
 /// </summary>
 /// <remarks>
@@ -29,7 +29,10 @@ internal static class AdminTicket
         return $"{Base64Url.EncodeToString(Encoding.UTF8.GetBytes(content))}.{Base64Url.EncodeToString(Sign(content))}";
     }
 
-    /// <summary>Returns whose ticket it is, or null if it is forged, damaged or expired.</summary>
+    /// <summary>
+    /// Returns whose ticket it is, or null if it is forged, damaged or expired. Everybody who logs in gets one, so this is
+    /// only enough for what somebody may do as themselves.
+    /// </summary>
     public static string? Check(string ticket)
     {
         string[] parts = ticket.Split('.');

@@ -1,12 +1,16 @@
+using System.Net.Sockets;
 using System.Text;
+using System.Text.Json;
 using DotnetBash;
 
 /// <summary>Everything about "claude-pi" except starting it, which Packaging/claude-pi does.</summary>
 public static class ClaudeModule
 {
+    private static string Home => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
     public static async Task<int> ProcessModuleCommandAsync(string[] args)
     {
-        var claude = new ClaudeManager(new BashExecutor(), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+        var claude = new ClaudeManager(new BashExecutor(), Home);
         switch (args)
         {
             // Before every start.
@@ -15,6 +19,23 @@ public static class ClaudeModule
             case ["settings"]:
                 Console.WriteLine(claude.GetSettings());
                 return 0;
+
+            // For the web app. See ClaudeHelper, which runs these as the person who logged in.
+            case ["web-status"]:
+                var found = await claude.GetStatusAsync();
+                Console.WriteLine(JsonSerializer.Serialize(new ClaudeWebStatus(found.Version is not null, found.SignedIn, found.Version)));
+                return 0;
+            case ["web-conversations"]:
+                Console.WriteLine(JsonSerializer.Serialize(new ClaudeConversations(Home).List()));
+                return 0;
+            case ["web-history", var id]:
+                Console.WriteLine(JsonSerializer.Serialize(new ClaudeConversations(Home).GetHistory(id)));
+                return 0;
+            case ["web-folder"]:
+                claude.PrepareFolder();
+                return 0;
+            case ["web-password"]:
+                return await AskWebForPasswordAsync();
 
             case ["install"]:
                 return await InstallAsync(claude);
@@ -39,6 +60,23 @@ public static class ClaudeModule
                 DisplayClaudeHelp();
                 return args is ["--help"] ? 0 : 1;
         }
+    }
+
+    /// <summary>Started by sudo. The helper checks that, asks in the web app, and answers with the password or nothing.</summary>
+    private static async Task<int> AskWebForPasswordAsync()
+    {
+        if (Environment.GetEnvironmentVariable("WEBDEVKIT_ASK") is not { Length: > 0 } path)
+            return 1;
+        using var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+        await socket.ConnectAsync(new UnixDomainSocketEndPoint(path));
+        await using var answer = new NetworkStream(socket);
+        using var password = new MemoryStream();
+        await answer.CopyToAsync(password);
+        if (password.Length == 0)
+            return 1;
+        await using var output = Console.OpenStandardOutput();
+        await output.WriteAsync(password.ToArray());
+        return 0;
     }
 
     private static async Task<int> PrepareAsync(ClaudeManager claude)
@@ -162,6 +200,7 @@ public static class ClaudeModule
         ConsoleBuffer.WriteBufferLine("claude-pi uninstall: Remove Claude Code and the stored key");
         ConsoleBuffer.WriteBufferLine("login-screen claude on|off: Give Claude a pane under htop");
         ConsoleBuffer.WriteBufferLine("-h, --help: Display this help message");
+        ConsoleBuffer.WriteBufferLine("In the web app, the round button at the bottom of every page opens a chat with the same Claude.");
         ConsoleBuffer.WriteBufferLine("Claude looks around freely, but asks you before it changes anything. For sudo, a box asks for");
         ConsoleBuffer.WriteBufferLine("your password. What it reads, such as logs, is sent to Anthropic to answer you.");
     }

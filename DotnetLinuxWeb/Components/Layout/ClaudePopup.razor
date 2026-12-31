@@ -1,0 +1,354 @@
+@using System.Security.Claims
+@implements IAsyncDisposable
+@inject ClaudeChats Chats
+@inject ClaudeDesk Desk
+@inject IJSRuntime JS
+
+@* The chat with Claude, over every page. What is in it belongs to ClaudeChat, so that it goes on without this. *@
+@if (chat is not null)
+{
+    <div class="claude @(open ? "open" : "") @(large ? "large" : "")" @ref="root">
+        <button type="button" class="bubble" aria-label="@BubbleLabel" title="@BubbleLabel" aria-expanded="@(open ? "true" : "false")" @onclick="() => ToggleAsync(!open)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-8.2L7 21.2v-3.7H4A1.5 1.5 0 0 1 2.5 16V7A1.5 1.5 0 0 1 4 5.5z" /><path d="M7 10h10M7 13.5h6" /></svg>
+            @if (chat.Waiting)
+            {
+                <span class="dot waiting">!</span>
+            }
+            else if (chat.Unread && !open)
+            {
+                <span class="dot"></span>
+            }
+        </button>
+
+        @if (open)
+        {
+            <section class="window" role="dialog" aria-label="@L["Chat with Claude"]">
+                <header>
+                    <div class="title">
+                        <strong>Claude</strong>
+                        <span>@L.F($"on {Environment.MachineName}")</span>
+                    </div>
+                    <button type="button" class="tool @(earlier ? "chosen" : "")" aria-label="@L["Earlier conversations"]" title="@L["Earlier conversations"]" aria-pressed="@(earlier ? "true" : "false")" disabled="@(chat.Status is null)" @onclick="ShowEarlierAsync">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5M4.5 4v4h4M12 8v4.3l3 1.8" /></svg>
+                    </button>
+                    <button type="button" class="tool" aria-label="@L["New conversation"]" title="@(chat.Busy ? L["Stop Claude first"] : L["New conversation"])" disabled="@(chat.Busy || chat.Items.IsEmpty)" @onclick="StartNewAsync">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                    </button>
+                    <button type="button" class="tool size" aria-label="@SizeLabel" title="@SizeLabel" @onclick="ResizeAsync">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="@(large ? "M10 4v6H4M14 20v-6h6" : "M14 4h6v6M10 20H4v-6")" /></svg>
+                    </button>
+                    <button type="button" class="tool" aria-label="@L["Close"]" title="@L["Close"]" @onclick="() => ToggleAsync(false)">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                    </button>
+                </header>
+
+                @if (earlier)
+                {
+                    <div class="list">
+                        <h2>@L["Earlier conversations"]</h2>
+                        <p class="hint">@L["Also those from claude-pi over SSH. Choose one to carry on with it."]</p>
+                        @if (conversations is null)
+                        {
+                            <p role="status">@(problem is null ? L["Loading..."] : L[problem])</p>
+                        }
+                        else if (conversations.Count == 0)
+                        {
+                            <p>@L["There are none yet."]</p>
+                        }
+                        else
+                        {
+                            @foreach (var one in conversations)
+                            {
+                                <button type="button" class="earlier @(one.Id == chat.Conversation ? "chosen" : "")" disabled="@(chat.Busy && one.Id != chat.Conversation)" title="@(chat.Busy && one.Id != chat.Conversation ? L["Stop Claude first"] : one.Title)" @key="one.Id" @onclick="() => ReturnToAsync(one.Id)">
+                                    <span>@one.Title</span>
+                                    <time datetime="@one.Last.ToString("o")">@L.Date(one.Last, "MMM d, HH:mm")</time>
+                                </button>
+                            }
+                        }
+                    </div>
+                }
+                else if (chat.Status is null)
+                {
+                    <div class="list" role="status">
+                        @if (checking)
+                        {
+                            <p>@L["Looking for Claude Code on this machine..."]</p>
+                        }
+                        else
+                        {
+                            @if (found is { Installed: false })
+                            {
+                                <p>@L["Claude Code isn't set up on this machine yet. Somebody who may use sudo can do that over SSH, with:"]</p>
+                                <pre>claude-pi install</pre>
+                            }
+                            else if (found is { SignedIn: false })
+                            {
+                                <p>@L["You aren't signed in to Claude yet. That happens once, over SSH. Type this and follow the steps:"]</p>
+                                <pre>claude-pi</pre>
+                            }
+                            else
+                            {
+                                <p>@L[problem ?? "Claude gave no answer."]</p>
+                            }
+                            <button type="button" class="btn btn-outline-primary btn-sm" @onclick="CheckAsync">@L["Try again"]</button>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="talk" role="log" aria-label="@L["Conversation"]" aria-busy="@(chat.Busy ? "true" : "false")" tabindex="0" data-talk>
+                        @if (chat.Items.IsEmpty)
+                        {
+                            <div class="start">
+                                <p>@L["What would you like to know or do on this machine? Claude can look at it by itself, and asks you before it changes anything."]</p>
+                                @foreach (string question in Starters)
+                                {
+                                    <button type="button" class="btn btn-outline-primary btn-sm" @onclick="() => SayAsync(L[question])">@L[question]</button>
+                                }
+                            </div>
+                        }
+                        @foreach (var item in chat.Items)
+                        {
+                            <ClaudeItemView @key="item.Id" Item="item" Chat="chat" />
+                        }
+                        @if (chat.Busy && !chat.Waiting)
+                        {
+                            <p class="working"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span> @L["Claude is at work"]</p>
+                            @if (chat.Trouble is not null)
+                            {
+                                <p class="problem" role="alert">@L[chat.Trouble]</p>
+                            }
+                        }
+                    </div>
+                    @if (problem is not null)
+                    {
+                        <p class="problem" role="alert">@L[problem]</p>
+                    }
+                    <div class="write">
+                        <textarea rows="1" maxlength="100000" aria-label="@L["Your message"]" placeholder="@L["Ask Claude..."]" data-text></textarea>
+                        @if (chat.Busy)
+                        {
+                            <button type="button" class="send" aria-label="@L["Stop"]" title="@L["Stop"]" @key="1" @onclick="chat.StopAsync">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5" /></svg>
+                            </button>
+                        }
+                        else
+                        {
+                            <button type="button" class="send" aria-label="@L["Send"]" title="@L["Send"]" @key="2" data-send>
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" /></svg>
+                            </button>
+                        }
+                    </div>
+                    <p class="note">@L["Claude can be wrong. What it reads here goes to Anthropic."]</p>
+                }
+            </section>
+        }
+    </div>
+}
+
+@code {
+    private static readonly string[] Starters =
+        ["How is this machine doing?", "What is filling up the disk?", "Did anything go wrong in the last day?", "Are there updates to install?"];
+
+    // Claude writes in small pieces. This is often enough to look smooth.
+    private static readonly TimeSpan Pace = TimeSpan.FromMilliseconds(80);
+
+    private readonly CancellationTokenSource closed = new();
+    private ElementReference root;
+    private IJSObjectReference? module;
+    private DotNetObjectReference<ClaudePopup>? self;
+    private ClaudeChat? chat;
+    private IReadOnlyList<ClaudeConversationInfo>? conversations;
+    private ClaudeWebStatus? found;
+    private string ticket = "";
+    private string? problem;
+    private bool open, large, earlier, checking;
+    private int drawing;
+    private System.Globalization.CultureInfo language = System.Globalization.CultureInfo.CurrentUICulture;
+
+    [CascadingParameter] public required Task<AuthenticationState> Login { get; set; }
+
+    private string BubbleLabel => chat!.Waiting ? L["Claude waits for your answer"] : open ? L["Close the chat"] : L["Chat with Claude"];
+    private string SizeLabel => large ? L["Smaller"] : L["Larger"];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await Login).User;
+        if (!Chats.IsThere || user.Identity?.Name is not { } name)
+            return;
+        ticket = user.FindFirst(Roles.UserTicketClaim)?.Value ?? "";
+        chat = Chats.For(name);
+        chat.Changed += Redraw;
+        Desk.Asked += Draft;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (chat is null || self is not null)
+            return;
+        self = DotNetObjectReference.Create(this);
+        try
+        {
+            module = await JS.InvokeAsync<IJSObjectReference>("import", Assets["./Components/Layout/ClaudePopup.razor.js"]);
+            string before = await module.InvokeAsync<string>("start", root, self);
+            large = before.Contains("large");
+            if (before.Contains("open"))
+                await ToggleAsync(true);
+            StateHasChanged();
+        }
+        catch (JSDisconnectedException)
+        {
+            // The page is gone already.
+        }
+    }
+
+    private void Redraw()
+    {
+        if (Interlocked.Exchange(ref drawing, 1) == 1)
+            return;
+        _ = InvokeAsync(async () =>
+        {
+            // Whoever raised this may use another language, in another browser.
+            System.Globalization.CultureInfo.CurrentUICulture = language;
+            await Task.Delay(Pace);
+            Volatile.Write(ref drawing, 0);
+            if (closed.IsCancellationRequested)
+                return;
+            if (open && !earlier)
+                chat!.MarkRead();
+            StateHasChanged();
+        });
+    }
+
+    private async Task ToggleAsync(bool show)
+    {
+        open = show;
+        earlier = false;
+        await RememberAsync();
+        if (!open)
+            return;
+        chat!.MarkRead();
+        if (chat.Status is null)
+            await CheckAsync();
+    }
+
+    private Task ResizeAsync()
+    {
+        large = !large;
+        return RememberAsync();
+    }
+
+    private async Task RememberAsync()
+    {
+        if (module is not null)
+            await module.InvokeVoidAsync("remember", root, open, large);
+    }
+
+    private async Task CheckAsync()
+    {
+        checking = true;
+        problem = null;
+        StateHasChanged();
+        try
+        {
+            var reply = await chat!.CheckAsync(ticket, closed.Token);
+            (found, problem) = (reply.Status, reply.Problem);
+        }
+        catch (Exception ex) when (ex is IOException or System.Net.Sockets.SocketException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            problem = ex.Message;
+        }
+        checking = false;
+        if (!closed.IsCancellationRequested)
+            StateHasChanged();
+    }
+
+    private async Task ShowEarlierAsync()
+    {
+        earlier = !earlier;
+        if (!earlier)
+            return;
+        (conversations, problem) = (null, null);
+        StateHasChanged();
+        try
+        {
+            var reply = await Chats.ListAsync(ticket, closed.Token);
+            (conversations, problem) = (reply.Conversations, reply.Problem);
+        }
+        catch (Exception ex) when (ex is IOException or System.Net.Sockets.SocketException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            problem = ex.Message;
+        }
+    }
+
+    private async Task ReturnToAsync(string conversation)
+    {
+        problem = null;
+        if (conversation != chat!.Conversation || chat.Items.IsEmpty)
+            try
+            {
+                problem = await chat.ReturnToAsync(ticket, conversation);
+            }
+            catch (Exception ex) when (ex is IOException or System.Net.Sockets.SocketException or OperationCanceledException or System.Text.Json.JsonException)
+            {
+                problem = ex.Message;
+            }
+        earlier = false;
+    }
+
+    private async Task StartNewAsync()
+    {
+        (earlier, problem) = (false, null);
+        await chat!.StartNewAsync();
+    }
+
+    /// <summary>For the page's own script, which keeps what is typed until this returns true.</summary>
+    [JSInvokable]
+    public async Task<bool> SayAsync(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text) || chat!.Busy)
+            return false;
+        problem = null;
+        problem = await chat.SayAsync(ticket, text.Trim());
+        StateHasChanged();
+        return problem is null;
+    }
+
+    [JSInvokable]
+    public async Task CloseAsync()
+    {
+        await ToggleAsync(false);
+        StateHasChanged();
+    }
+
+    private void Draft(string question) => _ = InvokeAsync(async () =>
+    {
+        if (module is null)
+            return;
+        await module.InvokeVoidAsync("draft", root, question);
+        if (!open || earlier)
+            await ToggleAsync(true);
+        StateHasChanged();
+    });
+
+    public async ValueTask DisposeAsync()
+    {
+        if (chat is not null)
+            chat.Changed -= Redraw;
+        Desk.Asked -= Draft;
+        await closed.CancelAsync();
+        try
+        {
+            if (module is not null)
+            {
+                await module.InvokeVoidAsync("stop", root);
+                await module.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            // The browser cleaned up.
+        }
+        self?.Dispose();
+    }
+}

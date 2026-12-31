@@ -1,0 +1,15 @@
+# Handles one request or one chat as root: checks who logged in, then runs Claude Code as that person. It isn't closed in
+# like the other helpers, because Claude can do here what that person can do over SSH.
+[Unit]
+Description=WebDevKit chat with Claude
+CollectMode=inactive-or-failed
+
+[Service]
+ExecStart=/opt/dotnet-linux-utils/DotnetLinuxUtils answer-claude
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+StateDirectory=dotnet-linux-utils
+StateDirectoryMode=0700
+# If memory runs out, better this than a service that the machine is there for.
+OOMScoreAdjust=500

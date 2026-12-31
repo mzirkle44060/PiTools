@@ -12,6 +12,20 @@ case "${1-}" in
         PATH="$APP/claude/bin:$PATH" SUDO_ASKPASS="$APP/claude/ask-password" DOTNET_LINUX_UTILS_QUIET=1 \
             exec claude --settings "$settings" --append-system-prompt-file "$APP/claude/guide.md" "$@"
         ;;
+    web)
+        # For the chat in the web app, which talks to Claude in JSON. See ClaudeHelper.
+        shift
+        "$APP/DotnetLinuxUtils" claude-pi web-folder && settings=$("$APP/DotnetLinuxUtils" claude-pi settings) || exit
+        cd "$HOME/claude" || exit
+        # Commands may take longer, because the owner can be slow to give a password.
+        PATH="$APP/claude/bin:$PATH" SUDO_ASKPASS="$APP/claude/ask-password" DOTNET_LINUX_UTILS_QUIET=1 \
+            BASH_DEFAULT_TIMEOUT_MS=600000 \
+            exec claude --print --input-format stream-json --output-format stream-json --verbose --include-partial-messages \
+            --permission-prompt-tool stdio --settings "$settings" \
+            --append-system-prompt "$(cat "$APP/claude/guide.md" "$APP/claude/guide-web.md")" \
+            --disallowedTools AskUserQuestion EnterPlanMode ExitPlanMode EnterWorktree ExitWorktree CronCreate ScheduleWakeup \
+            "$@"
+        ;;
     *)
         exec "$APP/DotnetLinuxUtils" claude-pi "$@"
         ;;

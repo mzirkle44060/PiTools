@@ -18,7 +18,7 @@ This starts it now and after every restart, and shows the address, such as `http
 | `services log webdevkit` | Show its log |
 
 ## Log in
-Use your name and password on the Pi. Users that may use `sudo` are admins: they see all pages and can change things. Everybody else with an account there only sees **Health** and **History**.
+Use your name and password on the Pi. Users that may use `sudo` are admins: they see all pages and can change things. Everybody else with an account there only sees **Health** and **History**, and can [chat with Claude](Claude-on-the-Pi) with their own rights.
 
 Your name at the top right shows when and from where you logged in last, and when this login ends.
 
@@ -41,6 +41,9 @@ The connection is encrypted, but the Pi made the certificate itself, so your bro
 | [Remote access](Remote-access) | Reach the Pi from anywhere |
 | [Containers](Containers) | Docker apps |
 | [Backups](Backups), [Alerts](Alerts), [Updates](Updates) | Keep it safe and up to date |
+
+## Ask Claude
+If Claude Code is installed, the round button at the bottom right opens a chat with [Claude](Claude-on-the-Pi) over any page.
 
 ## Settings
 The gear next to the title opens the settings: the look, which services the Health page shows, the fan and Wi-Fi power saving.

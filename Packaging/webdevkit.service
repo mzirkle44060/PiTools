@@ -1,8 +1,8 @@
 # Hosts the DotnetLinuxWeb app. Turn it on and off with the "webdevkit" command.
 [Unit]
 Description=WebDevKit web app (dotnet-linux-utils)
-Requires=webdevkit-login.socket webdevkit-log.socket webdevkit-service.socket webdevkit-network.socket webdevkit-backup.socket
-After=network.target webdevkit-login.socket webdevkit-log.socket webdevkit-service.socket webdevkit-network.socket webdevkit-backup.socket
+Requires=webdevkit-login.socket webdevkit-claude.socket webdevkit-log.socket webdevkit-service.socket webdevkit-network.socket webdevkit-backup.socket
+After=network.target webdevkit-login.socket webdevkit-claude.socket webdevkit-log.socket webdevkit-service.socket webdevkit-network.socket webdevkit-backup.socket
 
 [Service]
 WorkingDirectory=/opt/dotnet-linux-utils/web

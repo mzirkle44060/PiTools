@@ -54,6 +54,7 @@ byte[] data = TarGz(tar =>
     AddScript(tar, $"{AppDir}/claude/ask-password", "claude-ask-password", Mode755);
     AddScript(tar, $"{AppDir}/claude/settings.json", "claude-settings.json", Mode644);
     AddScript(tar, $"{AppDir}/claude/guide.md", "claude-guide.md", Mode644);
+    AddScript(tar, $"{AppDir}/claude/guide-web.md", "claude-guide-web.md", Mode644);
     AddCommand(tar, "health", "health");
     AddCommand(tar, "services", "services");
     AddCommand(tar, "disk", "disk");
@@ -88,6 +89,8 @@ byte[] data = TarGz(tar =>
     AddScript(tar, "usr/lib/systemd/system/webdevkit.service", "webdevkit.service", Mode644);
     AddScript(tar, "usr/lib/systemd/system/webdevkit-login.socket", "webdevkit-login.socket", Mode644);
     AddScript(tar, "usr/lib/systemd/system/webdevkit-login@.service", "webdevkit-login@.service", Mode644);
+    AddScript(tar, "usr/lib/systemd/system/webdevkit-claude.socket", "webdevkit-claude.socket", Mode644);
+    AddScript(tar, "usr/lib/systemd/system/webdevkit-claude@.service", "webdevkit-claude@.service", Mode644);
     AddScript(tar, "usr/lib/systemd/system/webdevkit-log.socket", "webdevkit-log.socket", Mode644);
     AddScript(tar, "usr/lib/systemd/system/webdevkit-log@.service", "webdevkit-log@.service", Mode644);
     AddScript(tar, "usr/lib/systemd/system/webdevkit-service.socket", "webdevkit-service.socket", Mode644);

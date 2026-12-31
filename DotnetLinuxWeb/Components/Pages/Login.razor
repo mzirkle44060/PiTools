@@ -105,6 +105,8 @@
         if (SignIns.Succeeded(Input.User, address) is { } before)
             claims.AddRange([new(Roles.LastTimeClaim, Seconds(before.Time)), new(Roles.LastAddressClaim, before.Address),
                 new(Roles.WrongPasswordsClaim, before.WrongPasswords.ToString(System.Globalization.CultureInfo.InvariantCulture))]);
+        if (result.UserTicket is not null)
+            claims.Add(new(Roles.UserTicketClaim, result.UserTicket));
         if (result.AdminTicket is not null)
         {
             claims.Add(new(ClaimTypes.Role, Roles.Admin));

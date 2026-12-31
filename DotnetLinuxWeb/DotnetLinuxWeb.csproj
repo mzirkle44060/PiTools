@@ -15,6 +15,11 @@
     <ProjectReference Include="..\DotnetBash\DotnetBash.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Shows what Claude writes. -->
+    <PackageReference Include="Markdig" Version="0.42.0" />
+  </ItemGroup>
+
   <!-- package.ps1 asks for the licenses of the .NET that is bundled. They come with it, so they always fit its version. -->
   <Target Name="CopyRuntimeLicenses" AfterTargets="Publish" DependsOnTargets="ResolveFrameworkReferences" Condition="'$(RuntimeLicensesDir)' != ''">
     <ItemGroup>

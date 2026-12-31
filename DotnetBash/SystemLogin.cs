@@ -6,7 +6,8 @@ namespace DotnetBash;
 public sealed record LoginRequest(string User, string Password, string RemoteHost);
 
 /// <param name="AdminTicket">For accounts that may use sudo: what <see cref="ServiceHelper"/> asks for. Otherwise null.</param>
-public sealed record LoginResult(bool Accepted, string? AdminTicket);
+/// <param name="UserTicket">For everybody: what <see cref="ClaudeHelper"/> asks for. The other helpers only take one of an admin.</param>
+public sealed record LoginResult(bool Accepted, string? AdminTicket, string? UserTicket = null);
 
 /// <summary>
 /// Lets a program without any rights check a login with the machine's own accounts. A helper that runs as root does the
@@ -50,7 +51,7 @@ public static partial class SystemLogin
             || !PamAuthenticator.Check(PamService, user, password, host))
             return new LoginResult(false, null);
 
-        return new LoginResult(true, await IsAdminAsync(user, runner) ? DotnetBash.AdminTicket.Create(user) : null);
+        return new LoginResult(true, await IsAdminAsync(user, runner) ? DotnetBash.AdminTicket.Create(user) : null, DotnetBash.AdminTicket.Create(user));
     }
 
     [GeneratedRegex(@"^[A-Za-z_][A-Za-z0-9_.-]{0,31}\z")]

@@ -113,6 +113,13 @@ static async Task<int> EvalModuleAsync(string[] args)
         return 0;
     }
 
+    if (args is ["answer-claude"] && OperatingSystem.IsLinux())
+    {
+        await ClaudeHelper.AnswerAsync(
+            Console.OpenStandardInput(), Console.OpenStandardOutput(), new BashExecutor(), Console.Error.WriteLine);
+        return 0;
+    }
+
     if (args is ["answer-backup"] && OperatingSystem.IsLinux())
     {
         await BackupHelper.AnswerAsync(

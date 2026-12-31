@@ -8,6 +8,9 @@ public static class Roles
     /// <summary>The claim that holds an admin's ticket for the service helper. Stored in the encrypted cookie.</summary>
     public const string TicketClaim = "webdevkit:ticket";
 
+    /// <summary>The claim that holds everybody's ticket, which only proves who they are. For using Claude as themselves.</summary>
+    public const string UserTicketClaim = "webdevkit:user-ticket";
+
     // About this login and the one before it, for the menu with the user's name. Times are in seconds since 1970.
     public const string StartClaim = "webdevkit:start";
     public const string AddressClaim = "webdevkit:address";

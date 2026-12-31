@@ -24,6 +24,6 @@ public sealed class DevelopmentAccountChecker : IAccountChecker
     public Task<LoginResult> CheckAsync(LoginRequest request, CancellationToken cancellationToken)
     {
         bool accepted = request is { User: "dev", Password: "dev" };
-        return Task.FromResult(new LoginResult(accepted, accepted ? "sample" : null));
+        return Task.FromResult(new LoginResult(accepted, accepted ? "sample" : null, accepted ? "sample" : null));
     }
 }

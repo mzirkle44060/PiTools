@@ -24,6 +24,10 @@
     </main>
 </div>
 
+<AuthorizeView>
+    <ClaudePopup @rendermode="new InteractiveServerRenderMode(prerender: false)" />
+</AuthorizeView>
+
 <div id="blazor-error-ui" data-nosnippet>
     @L.Html($"""An unhandled error has occurred. <a href="." class="reload">Reload</a>""")
     <span class="dismiss">🗙</span>

@@ -7,6 +7,8 @@
 @inject ILogControl Control
 @inject NavigationManager Navigation
 @inject ILogger<Logs> Log
+@inject ClaudeChats Claude
+@inject ClaudeDesk Desk
 
 <AppTitle Page="Logs" />
 
@@ -204,6 +206,10 @@ else
                                         <button type="button" class="btn btn-outline-primary btn-sm" @onclick="@(() => Go(filter with { Unit = service, Program = "" }))">@L.F($"All about {service}")</button>
                                     }
                                     <button type="button" class="btn btn-outline-primary btn-sm" @onclick="@(() => Go(new LogFilter(LogFilter.Custom, entry.Time.AddMinutes(-1), entry.Time.AddMinutes(1))))">@L["What else happened then"]</button>
+                                    @if (Claude.IsThere)
+                                    {
+                                        <button type="button" class="btn btn-outline-primary btn-sm" @onclick="() => AskClaude(entry)">@L["Ask Claude about it"]</button>
+                                    }
                                 </div>
                                 @if (details is not null)
                                 {
@@ -428,6 +434,9 @@ else
         limit = Math.Min(limit + (limit < 1000 ? Step : 500), MostShown);
         return LoadAsync();
     }
+
+    private void AskClaude(LogEntry entry) => Desk.Ask(
+        $"{L["What does this message in the log mean, and should I do something about it?"]}\n\n{entry.Time.ToLocalTime():yyyy-MM-dd HH:mm:ss} {entry.Program}: {(entry.Message.Length > 3000 ? entry.Message[..3000] + "…" : entry.Message)}");
 
     private async Task OpenAsync(LogEntry entry)
     {

@@ -63,7 +63,7 @@ New to tmux? `tmux-keys` shows the keys that matter.
 | Remote access with Tailscale | `remote` | Remote access |
 | Services and the system log | `services`, `peek-logs` | Health, Logs |
 | The screen at SSH login | `login-screen`, `tmux-keys` | |
-| Claude on the Pi | `claude-pi` | |
+| Claude on the Pi | `claude-pi` | The chat button on every page |
 
 `help` lists all commands. Settings that could cut off the connection undo themselves after two minutes, unless you confirm them.
 
@@ -95,8 +95,8 @@ sudo apt install ./pitools_*_arm64.deb
 To publish a release, raise the version in `Directory.Build.props`, commit and push that, and then push a tag with the same version. GitHub builds, signs and publishes it:
 
 ```powershell
-git tag v1.29.0
-git push origin v1.29.0
+git tag v1.30.0
+git push origin v1.30.0
 ```
 
 ## What is where

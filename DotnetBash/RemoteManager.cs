@@ -221,7 +221,7 @@ public sealed partial class RemoteManager(ICommandRunner runner)
             throw new InvalidOperationException("This machine isn't in a network that could be shared.");
         if (home || exitNode)
         {
-            await File.WriteAllTextAsync(ForwardingPath, "# Lets this machine pass on traffic for remote access. Written by dotnet-linux-utils.\nnet.ipv4.ip_forward = 1\n# With a dash, because not every machine has IPv6.\n-net.ipv6.conf.all.forwarding = 1\n", cancellationToken);
+            await File.WriteAllTextAsync(ForwardingPath, "# Lets this machine pass on traffic for remote access. Written by dotnet-linux-utils.\nnet.ipv4.ip_forward = 1\n# With a dash, because not every machine has IPv6.\n-net.ipv6.conf.all.forwarding = 1\n" + ListenToRouters(), cancellationToken);
             (await runner.RunAsync("sysctl", ["-e", "-q", "-p", ForwardingPath], cancellationToken: cancellationToken)).EnsureSuccess("Letting traffic through");
         }
         else
@@ -234,6 +234,25 @@ public sealed partial class RemoteManager(ICommandRunner runner)
             // Otherwise, it takes over how this machine looks up names, and services here would depend on it.
             "--accept-dns=false", $"--advertise-routes={(home ? network : "")}", $"--advertise-exit-node={(exitNode ? "true" : "false")}"
         ];
+    }
+
+    /// <summary>
+    /// A machine that passes on IPv6 traffic takes itself for a router, and no longer listens to the real one. It then loses
+    /// its own IPv6 connection to the internet after a while. 2 means to listen all the same.
+    /// </summary>
+    private static string ListenToRouters()
+    {
+        const string settings = "/proc/sys/net/ipv6/conf";
+        if (!Directory.Exists(settings))
+            return "";
+        // Where it is 0, something else listens, such as NetworkManager, and would be disturbed by this.
+        return string.Concat(Directory.GetDirectories(settings).Select(d => Path.GetFileName(d)!)
+            .Where(i => i is not ("all" or "default" or "lo") && !i.StartsWith("tailscale", StringComparison.Ordinal)
+                && !i.StartsWith("veth", StringComparison.Ordinal) && !i.StartsWith("br-", StringComparison.Ordinal) && !i.StartsWith("docker", StringComparison.Ordinal)
+                && File.ReadAllText($"{settings}/{i}/accept_ra").Trim() is ("1" or "2"))
+            .Order(StringComparer.Ordinal)
+            // A dot in the name of a port is written as a slash.
+            .Select(i => $"-net.ipv6.conf.{i.Replace('.', '/')}.accept_ra = 2\n"));
     }
 
     private async Task LogInAsync(RemotePlan plan, CancellationToken cancellationToken)

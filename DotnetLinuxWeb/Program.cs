@@ -51,6 +51,9 @@ builder.Services.AddSingleton<Texts>();
 builder.Configuration.AddJsonFile(
     Path.Combine(AppContext.BaseDirectory, "..", "configuration.json"), optional: true, reloadOnChange: true);
 
+builder.Services.AddSingleton<ClaudeChats>();
+builder.Services.AddHostedService(services => services.GetRequiredService<ClaudeChats>());
+builder.Services.AddScoped<ClaudeDesk>();
 builder.Services.AddSingleton<MachineMonitor>();
 builder.Services.AddSingleton(services => new Appearance(stateFolder, services.GetRequiredService<ILogger<Appearance>>()));
 if (builder.Environment.IsDevelopment() && !OperatingSystem.IsLinux())
@@ -61,6 +64,7 @@ if (builder.Environment.IsDevelopment() && !OperatingSystem.IsLinux())
     builder.Services.AddSingleton<ILogControl, SampleLogControl>();
     builder.Services.AddSingleton<INetworkControl, SampleNetworkControl>();
     builder.Services.AddSingleton<IBackupControl, SampleBackupControl>();
+    builder.Services.AddSingleton<IClaudeControl, SampleClaudeControl>();
     builder.Services.AddSingleton(SampleHistory.Make());
 }
 else
@@ -72,6 +76,7 @@ else
     builder.Services.AddSingleton<ILogControl, SystemLogControl>();
     builder.Services.AddSingleton<INetworkControl, SystemNetworkControl>();
     builder.Services.AddSingleton<IBackupControl, SystemBackupControl>();
+    builder.Services.AddSingleton<IClaudeControl, SystemClaudeControl>();
     builder.Services.AddSingleton(new HistoryStore(stateFolder is null
         ? Path.Combine(Path.GetTempPath(), "webdevkit-history") : Path.Combine(stateFolder, "history")));
     builder.Services.AddHostedService<HistoryRecorder>();

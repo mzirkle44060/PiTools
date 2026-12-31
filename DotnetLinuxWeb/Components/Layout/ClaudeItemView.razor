@@ -1,0 +1,156 @@
+@* One thing in the chat with Claude. *@
+@switch (Item)
+{
+    case ClaudeSaid said:
+        <div class="said">@said.Text</div>
+        break;
+
+    case ClaudeWrote wrote:
+        <div class="wrote @(wrote.Growing ? "growing" : "")">@ClaudeText.Show(wrote.Text)</div>
+        break;
+
+    case ClaudeStep { State: StepState.Asking } step:
+        <div class="card-ask" role="group" aria-label="@L["Claude asks for your OK"]">
+            <p><strong>@L["Claude asks for your OK"]</strong></p>
+            @if (What(step) is { Length: > 0 } what)
+            {
+                <p>@what</p>
+            }
+            @Details(step)
+            @if (step.Reason is not null)
+            {
+                <p class="hint">@step.Reason</p>
+            }
+            <div class="answers">
+                <button type="button" class="btn btn-primary btn-sm" @onclick="() => Chat.AnswerAsync(step, true)">@L["Allow"]</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => Chat.AnswerAsync(step, false)">@L["Refuse"]</button>
+            </div>
+        </div>
+        break;
+
+    case ClaudeStep step:
+        <details class="step @step.State.ToString().ToLowerInvariant()">
+            <summary>
+                <span class="sign" aria-hidden="true">@(step.State switch { StepState.Running => "…", StepState.Done => "✓", StepState.Failed => "!", _ => "×" })</span>
+                <span class="what">@Short(step)</span>
+                @if (step.State is StepState.Refused or StepState.Stopped or StepState.Failed)
+                {
+                    <span class="state">@(step.State switch { StepState.Refused => L["Refused"], StepState.Stopped => L["Stopped"], _ => L["Failed"] })</span>
+                }
+            </summary>
+            @Details(step)
+            @if (step.Output is { Length: > 0 } output && step.State != StepState.Refused)
+            {
+                <pre class="output" tabindex="0">@output</pre>
+            }
+        </details>
+        break;
+
+    case ClaudePassword { State: PasswordState.Asking } question:
+        <form class="card-ask" autocomplete="off" @onsubmit="() => GiveAsync(question)" @onsubmit:preventDefault>
+            <p><strong>@L["To run this as an administrator:"]</strong></p>
+            <pre tabindex="0">@question.Command</pre>
+            @if (question.Again)
+            {
+                <p class="wrong" role="alert">@L["That password was wrong. Try it again."]</p>
+            }
+            <label>
+                @L["Your password for this machine"]
+                <input type="password" class="form-control form-control-sm" autocomplete="current-password" @bind="password" @bind:event="oninput" />
+            </label>
+            <p class="hint">@L["It goes to sudo. Claude doesn't see it."]</p>
+            <div class="answers">
+                <button type="submit" class="btn btn-primary btn-sm" disabled="@(password == "")">@L["OK"]</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => RefuseAsync(question)">@L["Refuse"]</button>
+            </div>
+        </form>
+        break;
+
+    case ClaudePassword question:
+        <p class="event">@(question.State switch
+        {
+            PasswordState.Given => L["You gave your password to sudo."],
+            PasswordState.Refused => L["You refused to give your password."],
+            _ => L["The question for your password is over."]
+        })</p>
+        break;
+
+    case ClaudeNote { Kind: ClaudeNoteKind.Stopped }:
+        <p class="event">@L["You stopped Claude."]</p>
+        break;
+
+    case ClaudeNote note:
+        <p class="problem">@L[note.Text]</p>
+        break;
+}
+
+@code {
+    private ClaudeItem? shown;
+    private string password = "";
+
+    [Parameter, EditorRequired] public required ClaudeItem Item { get; set; }
+    [Parameter, EditorRequired] public required ClaudeChat Chat { get; set; }
+
+    // Items never change, so there is nothing new to draw for the same one. That matters in a long chat.
+    protected override bool ShouldRender()
+    {
+        if (ReferenceEquals(shown, Item) && Item is not ClaudePassword { State: PasswordState.Asking })
+            return false;
+        shown = Item;
+        return true;
+    }
+
+    protected override void OnInitialized() => shown = Item;
+
+    private Task GiveAsync(ClaudePassword question)
+    {
+        string given = password;
+        password = "";
+        return given == "" ? Task.CompletedTask : Chat.AnswerAsync(question, given);
+    }
+
+    private Task RefuseAsync(ClaudePassword question)
+    {
+        password = "";
+        return Chat.AnswerAsync(question, null);
+    }
+
+    /// <summary>What Claude says that it does, or what the tool is for.</summary>
+    private string What(ClaudeStep step) => step.Tool switch
+    {
+        "Bash" => step["description"],
+        "Write" => L["Write this file:"],
+        "Edit" => L["Change this file:"],
+        "Read" => L["Read this file:"],
+        "WebFetch" => L["Open this web page:"],
+        "WebSearch" => L["Search the web for:"],
+        _ => step["description"] is { Length: > 0 } text ? text : step.Tool
+    };
+
+    private string Short(ClaudeStep step) => step.Tool switch
+    {
+        "Bash" => step["description"] is { Length: > 0 } text ? text : step["command"],
+        "Read" => L.F($"Read {Path.GetFileName(step["file_path"])}"),
+        "Write" => L.F($"Write {Path.GetFileName(step["file_path"])}"),
+        "Edit" => L.F($"Change {Path.GetFileName(step["file_path"])}"),
+        "Grep" or "Glob" => L.F($"Search for {step["pattern"]}"),
+        "WebFetch" => L.F($"Open {(Uri.TryCreate(step["url"], UriKind.Absolute, out var url) ? url.Host : step["url"])}"),
+        "WebSearch" => L.F($"Search the web for {step["query"]}"),
+        "TodoWrite" or "TaskCreate" or "TaskUpdate" => L["Keep a list of what to do"],
+        _ => step["description"] is { Length: > 0 } text ? text : step.Tool
+    };
+
+    /// <summary>Everything about it, because this is what people decide by.</summary>
+    private RenderFragment Details(ClaudeStep step) => step.Tool switch
+    {
+        "Bash" => @<pre tabindex="0">@Visible(step["command"])</pre>,
+        "Write" => @<text><p class="path">@Visible(step["file_path"])</p><pre tabindex="0">@Visible(step["content"])</pre></text>,
+        "Edit" => @<text><p class="path">@Visible(step["file_path"])</p><pre class="removed" tabindex="0" aria-label="@L["Before"]">@Visible(step["old_string"])</pre><pre class="added" tabindex="0" aria-label="@L["After"]">@Visible(step["new_string"])</pre>@if (step["replace_all"] == "true") { <p>@L["Everywhere in the file."]</p> }</text>,
+        _ => @<pre tabindex="0">@Visible(string.Join('\n', step.Input.Select(p => $"{p.Key}: {(step[p.Key] is { Length: > 0 } text ? text : p.Value?.ToJsonString())}")))</pre>
+    };
+
+    // Characters that can't be seen could make a command look like another one.
+    private static string Visible(string text) => string.Concat(text.EnumerateRunes().Select(r =>
+        r.Value is '\n' or '\t' || !(System.Text.Rune.IsControl(r) || System.Text.Rune.GetUnicodeCategory(r) is System.Globalization.UnicodeCategory.Format or System.Globalization.UnicodeCategory.LineSeparator or System.Globalization.UnicodeCategory.ParagraphSeparator)
+            ? r.ToString() : $"\\u{{{r.Value:x}}}"));
+}

@@ -348,8 +348,15 @@ details.menu > .panel {
     box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.2);
 }
 
+/* At the bottom, room for the chat's button. */
 .content {
     padding-top: 1.1rem;
+    padding-bottom: 5.5rem;
+}
+
+/* While the chat fills a phone's screen, only it scrolls. */
+html.claude-covers, html.claude-covers body {
+    overflow: hidden;
 }
 
 h1:focus {

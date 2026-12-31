@@ -1,5 +1,9 @@
 Log in over SSH, and everything you need is on one screen:
 
+![The tmux screen: htop, the live system log, Claude and a shell](images/tmux-screen.png)
+
+Choose the picture to see it in full size. This is what is where:
+
 ```
 +----------+-------------------------+
 |  htop    |  live system log        |

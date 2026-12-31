@@ -1,0 +1,336 @@
+.bubble {
+    position: fixed;
+    right: max(1.25rem, env(safe-area-inset-right));
+    bottom: max(1.25rem, env(safe-area-inset-bottom));
+    z-index: 1031;
+    width: 3.5rem;
+    height: 3.5rem;
+    display: grid;
+    place-items: center;
+    border: 1px solid transparent;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--accent-text);
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.35);
+    transition: background-color 0.2s;
+}
+
+    .bubble:hover {
+        background: var(--accent-hover);
+    }
+
+    .bubble svg {
+        width: 1.75rem;
+        height: 1.75rem;
+    }
+
+.claude svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.claude button:focus-visible, .claude textarea:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+}
+
+.dot {
+    position: absolute;
+    top: -0.1rem;
+    right: -0.1rem;
+    width: 1rem;
+    height: 1rem;
+    border-radius: 50%;
+    border: 2px solid var(--bs-body-bg);
+    background: #2e9e4f;
+}
+
+    .dot.waiting {
+        width: 1.5rem;
+        height: 1.5rem;
+        background: #ffc107;
+        color: #000;
+        font-weight: 700;
+        font-size: 0.85rem;
+        line-height: 1.25rem;
+        animation: call 2.4s ease-in-out infinite;
+    }
+
+.window {
+    position: fixed;
+    right: 1.25rem;
+    bottom: 5.5rem;
+    z-index: 1030;
+    display: flex;
+    flex-direction: column;
+    width: min(26rem, calc(100vw - 2.5rem));
+    height: min(40rem, calc(100vh - 7rem));
+    background: var(--bs-body-bg);
+    color: var(--bs-body-color);
+    border: 1px solid var(--bs-border-color);
+    border-radius: 0.9rem;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+    overflow: hidden;
+    animation: rise 0.2s ease-out;
+}
+
+.large .window {
+    width: min(58rem, calc(100vw - 2.5rem));
+    height: calc(100vh - 7rem);
+}
+
+header {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.5rem 0.5rem 0.5rem 1rem;
+    background: var(--bs-tertiary-bg);
+    border-bottom: 1px solid var(--bs-border-color);
+}
+
+.title {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+    .title span {
+        margin-left: 0.35rem;
+        font-size: 0.875rem;
+        color: var(--bs-secondary-color);
+    }
+
+.tool {
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border: 0;
+    border-radius: 0.5rem;
+    background: transparent;
+    color: inherit;
+}
+
+    .tool:hover:not(:disabled), .tool.chosen {
+        background: var(--bs-primary-bg-subtle);
+    }
+
+    .tool:disabled {
+        opacity: 0.4;
+    }
+
+    .tool svg {
+        width: 1.25rem;
+        height: 1.25rem;
+    }
+
+.list, .talk {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 1rem;
+}
+
+    .list h2 {
+        font-size: 1.05rem;
+    }
+
+    .list pre {
+        padding: 0.5rem 0.75rem;
+        border-radius: 0.5rem;
+        background: var(--bs-tertiary-bg);
+        border: 1px solid var(--bs-border-color);
+    }
+
+.hint {
+    font-size: 0.875rem;
+    color: var(--bs-secondary-color);
+}
+
+.earlier {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    margin-bottom: 0.4rem;
+    padding: 0.5rem 0.75rem;
+    text-align: left;
+    color: inherit;
+    background: transparent;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 0.5rem;
+}
+
+    .earlier:hover:not(:disabled), .earlier.chosen {
+        background: var(--bs-primary-bg-subtle);
+    }
+
+    .earlier:disabled {
+        opacity: 0.55;
+    }
+
+    .earlier span {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+
+    .earlier time {
+        font-size: 0.8rem;
+        color: var(--bs-secondary-color);
+    }
+
+.start {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+}
+
+.working {
+    margin: 0.5rem 0 0;
+    font-size: 0.875rem;
+    color: var(--bs-secondary-color);
+}
+
+.dots i {
+    display: inline-block;
+    width: 0.4rem;
+    height: 0.4rem;
+    margin-right: 0.15rem;
+    border-radius: 50%;
+    background: currentColor;
+    animation: breathe 1.5s ease-in-out infinite;
+}
+
+    .dots i:nth-child(2) {
+        animation-delay: 0.2s;
+    }
+
+    .dots i:nth-child(3) {
+        animation-delay: 0.4s;
+    }
+
+.write {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.5rem;
+    padding: 0.6rem 0.75rem 0.25rem;
+    border-top: 1px solid var(--bs-border-color);
+}
+
+    .write textarea {
+        flex: 1;
+        min-width: 0;
+        resize: none;
+        max-height: 10rem;
+        padding: 0.45rem 0.7rem;
+        color: inherit;
+        background: var(--bs-body-bg);
+        border: 1px solid var(--bs-secondary-color);
+        border-radius: 0.7rem;
+    }
+
+        .write textarea:focus-visible {
+            outline-offset: 0;
+        }
+
+        .write textarea::placeholder {
+            color: var(--bs-secondary-color);
+        }
+
+.send {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 0;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--accent-text);
+}
+
+    .send:hover {
+        background: var(--accent-hover);
+    }
+
+    .send svg {
+        width: 1.4rem;
+        height: 1.4rem;
+    }
+
+    .send rect {
+        fill: currentColor;
+    }
+
+.note {
+    margin: 0;
+    padding: 0 0.9rem 0.45rem;
+    font-size: 0.75rem;
+    color: var(--bs-secondary-color);
+}
+
+.problem {
+    margin: 0;
+    padding: 0.4rem 1rem;
+    color: var(--bs-danger-text-emphasis);
+    background: var(--bs-danger-bg-subtle);
+}
+
+/* The whole screen of a phone, above its keyboard. */
+@media (max-width: 640.98px) {
+    .window, .large .window {
+        inset: var(--seen-top, 0) 0 auto 0;
+        z-index: 1032;
+        width: 100%;
+        height: var(--seen, 100dvh);
+        border: 0;
+        border-radius: 0;
+    }
+
+    .size {
+        display: none;
+    }
+
+    /* Smaller letters make an iPhone zoom in. */
+    .write textarea {
+        font-size: 16px;
+    }
+}
+
+@media print {
+    .claude {
+        display: none;
+    }
+}
+
+@keyframes rise {
+    from {
+        opacity: 0;
+        transform: translateY(0.75rem);
+    }
+}
+
+@keyframes breathe {
+    50% {
+        opacity: 0.25;
+    }
+}
+
+@keyframes call {
+    50% {
+        transform: scale(1.12);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .window, .dots i, .dot.waiting {
+        animation: none;
+    }
+}

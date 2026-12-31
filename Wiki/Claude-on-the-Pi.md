@@ -20,6 +20,21 @@ You need a Claude account or an API key. For an API key, run `claude-pi key`.
 | `claude-pi key` | Sign in with an API key. `claude-pi key remove` goes back to your account |
 | `claude-pi uninstall` | Remove Claude Code and the stored key |
 
+## In the web app
+Once Claude Code is installed, every page of the [web app](Web-app) has a round button at the bottom right. It opens a chat with the same Claude, also on your phone.
+
+![The chat window over the Health page](images/claude-chat.png)
+
+- **Allow or refuse.** When Claude wants to change something, a card shows exactly what. Nothing happens until you answer.
+- **Passwords.** If a command needs `sudo`, the chat asks for your password. It goes to `sudo`, not to Claude.
+- **Carry on later.** Close the window, or lock your phone: Claude goes on, and a dot on the button shows that there is something new. An exclamation mark means that it waits for your answer.
+- **Earlier conversations.** The clock at the top lists them, also those from the tmux screen.
+- **From the log.** On the Logs page, open a message and choose **Ask Claude about it**.
+
+Everybody who can log in uses Claude as themselves: with their own sign-in, their own conversations and their own rights. So each person runs `claude-pi` over SSH once, to sign in. The web app can't do that part.
+
+After 15 quiet minutes, Claude Code stops, to free memory. The next message starts it again where you left off.
+
 ## What it may do
 - It can look around by itself, such as at `health`, `disk` or a log.
 - It **asks before it changes anything**.
