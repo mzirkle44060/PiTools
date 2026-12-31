@@ -18,6 +18,25 @@ PiTools looks after Raspberry Pis that have no screen, keyboard or mouse. You wo
 
 They work side by side, and use the same settings.
 
+## What do you want to do?
+
+| | |
+|---|---|
+| See whether everything is all right | [Health and history](Health-and-history) |
+| Find out why something failed | [Services](Services), [Logs](Logs), or [ask Claude](Claude-on-the-Pi) |
+| Keep an eye on several Pis | [All my Pis](All-my-Pis) |
+| Hear about problems by email | [Alerts](Alerts) |
+| Give the Pi a fixed address, or change its Wi-Fi | [Network and Wi-Fi](Network-and-Wi-Fi) |
+| Make a Wi-Fi network with the Pi | [Router and access point](Router-and-access-point), [RADIUS users](RADIUS-users) |
+| Reach the Pi from anywhere | [Remote access](Remote-access) |
+| Keep others out | [Security](Security) |
+| Run apps such as Home Assistant | [Containers](Containers) |
+| Connect sensors, lights or motors | [GPIO pins](GPIO-pins) |
+| Save everything, and get files back | [Backups](Backups) |
+| Keep it up to date | [Updates](Updates) |
+| Change the look, the fan and more | [Settings](Settings) |
+| Look up a command | [All commands](Commands) |
+
 ## A mistake can't lock you out
 A headless Pi that you can't reach is hard to rescue. Changes to addresses, Wi-Fi, the access point, the firewall and SSH therefore **undo themselves after 2 minutes**, unless you confirm that you can still reach the Pi.
 

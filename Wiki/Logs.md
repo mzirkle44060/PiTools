@@ -21,6 +21,7 @@ Choose a message to see all of it, and what you can do with it:
 - **Only** this program, or **hide** it
 - **All about** the service it belongs to
 - **What else happened then** shows everything from a minute before to a minute after. This often leads to the cause
+- **Ask Claude about it** puts the message in the [chat with Claude](Claude-on-the-Pi), for you to look over and send. You see this if Claude Code is installed
 
 ## What happens all the time?
 Choose **Group similar ones**. Messages that only differ in their numbers then become one line with a count, with the most frequent at the top.
