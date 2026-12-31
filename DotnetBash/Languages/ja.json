@@ -1281,5 +1281,19 @@
   "Claude doesn't run as root. Log in as a normal user of this machine.": "Claude は root では動きません。このマシンの通常のユーザーでログインしてください。",
   "Your account has no home folder on this machine, which Claude needs.": "このマシンにはあなたのホームフォルダーがありません。Claude にはそれが必要です。",
   "Claude's sign-in doesn't work any more. Over SSH, start claude-pi and type /login. If you use an API key, run: claude-pi key": "Claude へのサインインが無効になりました。SSH で claude-pi を起動し、/login と入力してください。API キーを使っている場合は claude-pi key を実行してください",
-  "Anthropic can't be reached right now. Claude keeps trying.": "現在 Anthropic に接続できません。Claude は再試行を続けています。"
+  "Anthropic can't be reached right now. Claude keeps trying.": "現在 Anthropic に接続できません。Claude は再試行を続けています。",
+  "At home": "自宅から",
+  "From anywhere, with Tailscale on": "どこからでも（Tailscale をオンにして）",
+  "Address of this web app": "このウェブアプリのアドレス",
+  "Another program uses port 443, so the short address doesn't work. The Security page shows which one.": "別のプログラムがポート 443 を使っているため、短いアドレスは使えません。セキュリティのページでどのプログラムか確認できます。",
+  "It uses the usual ports of websites, 80 and 443, so its address needs no number.": "ウェブサイトの標準ポート 80 と 443 を使っているため、アドレスに番号は不要です。",
+  "It can also use the usual ports of websites, 80 and 443. Its address then needs no number. Leave this off if another website or app on this machine needs those ports.": "ウェブサイトの標準ポート 80 と 443 も使えます。その場合、アドレスに番号は不要です。このマシンの別のサイトやアプリがこれらのポートを必要とする場合は、オフのままにしてください。",
+  "Use the usual ports": "標準ポートを使う",
+  "Stop using them": "使用をやめる",
+  "The web app restarts for a moment. Port 5443 always works too.": "ウェブアプリが少しの間再起動します。ポート 5443 はいつでも使えます。",
+  "Saved. The web app restarts now. If this page doesn't come back by itself, load it again in a moment.": "保存しました。ウェブアプリを再起動します。このページが自動で戻らない場合は、少し待ってから読み込み直してください。",
+  "Saved. The web app restarts now. Then open {0}": "保存しました。ウェブアプリを再起動します。その後 {0} を開いてください",
+  "Saved. The web app restarts now. Port 80 is in use by {0}, so write https:// in front of the address.": "保存しました。ウェブアプリを再起動します。ポート 80 は {0} が使っているため、アドレスの前に https:// を付けてください。",
+  "Port 443 is in use by {0}. Nothing was changed.": "ポート 443 は {0} が使っています。何も変更していません。",
+  "This web app, also on ports 80 and 443": "このウェブアプリ（ポート 80 と 443 でも利用可）"
 }

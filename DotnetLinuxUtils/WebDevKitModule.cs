@@ -20,6 +20,12 @@ public static class WebDevKitModule
                 ConsoleBuffer.WriteBufferLine("WebDevKit is off, and stays off after a restart.");
                 return 0;
 
+            case ["ports", ("standard" or "default") and var which]:
+                string? note = await webDevKit.SetStandardPortsAsync(which == "standard", soon: false);
+                if (note is not null)
+                    ConsoleBuffer.WriteBufferLine(note);
+                return await ShowStatusAsync(webDevKit);
+
             case ["cert"]:
                 string address = WebCertificate.LocalAddresses().FirstOrDefault()?.ToString() ?? Environment.MachineName;
                 ConsoleBuffer.WriteBufferLine("Your browser can't know this machine's certificate until you tell it to trust it.");
@@ -33,6 +39,8 @@ public static class WebDevKitModule
                 ConsoleBuffer.WriteBufferLine("webdevkit: Show whether the web app is running, and where to open it");
                 ConsoleBuffer.WriteBufferLine("webdevkit on: Start it, now and after every restart");
                 ConsoleBuffer.WriteBufferLine("webdevkit off: Stop it");
+                ConsoleBuffer.WriteBufferLine("webdevkit ports standard: Also use the usual ports of websites, so that its address needs no number");
+                ConsoleBuffer.WriteBufferLine("webdevkit ports default: Only use its own port, 5443");
                 ConsoleBuffer.WriteBufferLine("webdevkit cert: Show how to stop the browser's certificate warning");
                 ConsoleBuffer.WriteBufferLine("-h, --help: Display this help message");
                 ConsoleBuffer.WriteBufferLine("Its log: services log webdevkit");
@@ -60,6 +68,10 @@ public static class WebDevKitModule
         ConsoleBuffer.WriteBufferLine("Open it at:");
         foreach (string address in status.Addresses)
             ConsoleBuffer.WriteBufferLine($"  {address}");
+        if (status.FromAnywhere is not null)
+            ConsoleBuffer.WriteBufferLine($"From anywhere, with Tailscale on:{Environment.NewLine}  {status.FromAnywhere}");
+        if (WebAddress.StandardWanted && !WebAddress.StandardWorks)
+            ConsoleBuffer.WriteBufferLine("It should use the usual web ports too, but another program has port 443. See which with: sudo security");
         ConsoleBuffer.WriteBufferLine("Log in with your name and password on this machine.");
         ConsoleBuffer.WriteBufferLine("If your browser warns about the certificate, see: webdevkit cert");
         return 0;

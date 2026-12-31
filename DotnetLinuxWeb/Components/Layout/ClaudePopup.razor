@@ -309,7 +309,7 @@
         if (string.IsNullOrWhiteSpace(text) || chat!.Busy)
             return false;
         problem = null;
-        problem = await chat.SayAsync(ticket, text.Trim());
+        problem = await chat.SayAsync(ticket, text.Trim(), Texts.Find(language.Name)?.Code ?? "en");
         StateHasChanged();
         return problem is null;
     }

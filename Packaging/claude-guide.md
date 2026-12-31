@@ -28,7 +28,8 @@ Prefer these over doing the same by hand. Add `-h` to any of them for its option
 - `remote`: whether this machine can be reached from anywhere, through Tailscale. Never turn that off: the owner may be
   connected through it.
 - `sudo containers`: Docker containers. Apps from the Containers page of the web app are in `/srv/containers`.
-- `webdevkit`: the web app that shows and manages all this on port 5443.
+- `webdevkit`: the web app that shows and manages all this on port 5443. `webdevkit
+  ports standard` makes it use 80 and 443 too. Check first that nothing else needs them.
 - `peek-logs`: search the system log.
 - `voltage`, `usbstatus`: power on a Raspberry Pi. Low voltage explains many odd problems.
 

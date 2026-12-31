@@ -32,7 +32,7 @@ public static class RemoteModule
         });
         if (status.State != RemoteState.Connected)
             return 1;
-        Console.WriteLine($"  Web app: https://{status.Name}:{WebDevKitManager.HttpsPort}");
+        Console.WriteLine($"  Web app: {WebAddress.For(status.Name)}");
         if (status.LoginEnds is { } ends)
             Console.WriteLine($"  This machine has to log in again in {HealthReader.FormatDuration(ends - DateTimeOffset.Now)}");
         foreach (var device in status.Devices ?? [])

@@ -180,7 +180,7 @@
 
     private bool Unfinished => Status.LoginEnds is not null || Status.NeedsApproval;
 
-    private string Address => $"https://{Status.Name}:{WebDevKitManager.HttpsPort}";
+    private string Address => WebAddress.For(Status.Name);
 
     protected override void OnInitialized() => (home, exit) = (Status.SharesHome, Status.ExitNode);
 

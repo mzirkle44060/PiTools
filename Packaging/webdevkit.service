@@ -20,6 +20,9 @@ SupplementaryGroups=video
 DevicePolicy=closed
 DeviceAllow=/dev/vcio_gencmd rw
 DeviceAllow=/dev/vcio rw
+# Only for the usual ports of websites, if the owner wants those. See "webdevkit ports".
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes

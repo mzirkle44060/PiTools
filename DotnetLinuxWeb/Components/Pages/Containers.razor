@@ -85,7 +85,7 @@ else
                                         <div class="small text-secondary">@container.Image@L[container.Cpu is double cpu ? FormattableString.Invariant($", {cpu:0.#}% processor") : ""]@(container.Memory is null ? "" : $", {container.Memory}")</div>
                                         @if (container.Ports.Count > 0)
                                         {
-                                            <div class="small">@L["Port"] @foreach (var (port, i) in container.Ports.Select((p, i) => (p, i)))
+                                            <div class="small">@L["Port"]<text> </text>@foreach (var (port, i) in container.Ports.Select((p, i) => (p, i)))
                                             {
                                                 @(i > 0 ? ", " : "")
                                                 @if (int.TryParse(port, out _) && host is not null)

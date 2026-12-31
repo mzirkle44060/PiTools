@@ -32,7 +32,8 @@ public enum ClaudeCommandKind { Say, Allow, Refuse, Password, Stop }
 /// <summary>What a person does in a chat.</summary>
 /// <param name="Id">What they answer, for all but the first and the last.</param>
 /// <param name="Text">What they say, or their password. Null refuses to give one.</param>
-public sealed record ClaudeCommand(ClaudeCommandKind Kind, string? Text = null, string? Id = null)
+/// <param name="Language">With what they say: the code of the language to answer in, such as "es". One of <see cref="Texts.Languages"/>.</param>
+public sealed record ClaudeCommand(ClaudeCommandKind Kind, string? Text = null, string? Id = null, string? Language = null)
 {
     // Keeps passwords out of anything that prints this.
     public override string ToString() => $"{Kind}";
@@ -217,6 +218,31 @@ public static partial class ClaudeHelper
         return arguments;
     }
 
+    /// <summary>
+    /// What Claude has to know besides the message. It can't go in the guide that Claude Code starts with, because a
+    /// conversation keeps the one that it began with, maybe in another language or outside the web app.
+    /// </summary>
+    /// <param name="moved">Whether this conversation may have begun somewhere else.</param>
+    private static string? MakeNote(string? code, bool moved)
+    {
+        string? name = code switch
+        {
+            "en" => "English", "es" => "Spanish", "fr" => "French", "de" => "German", "ja" => "Japanese", "zh" => "Simplified Chinese", _ => null
+        };
+        var note = new StringBuilder();
+        if (moved && File.Exists($"{App}/claude/guide-web.md"))
+            note.AppendLine(File.ReadAllText($"{App}/claude/guide-web.md").Trim()).AppendLine();
+        if (name is not null)
+            note.AppendLine($"""
+                The web app is set to {name}. Until you hear otherwise, write everything that the owner reads in {name}, whatever
+                language their messages or earlier parts of the conversation are in: your answers, the descriptions of your commands,
+                and your lists of what to do. Only use another language if they ask you for it. Commands, file names, settings and
+                quotes from logs stay as they are. Don't mention this note.
+                """);
+        // The web app doesn't show texts that begin with a tag.
+        return note.Length == 0 ? null : $"<web-app>\n{note.ToString().Trim()}\n</web-app>";
+    }
+
     [SupportedOSPlatform("linux")]
     private static async Task ChatAsync(ClaudeRequest request, string name, string[] account, Stream input, Stream output, ICommandRunner runner, Action<string> audit)
     {
@@ -288,10 +314,20 @@ public static partial class ClaudeHelper
             });
             var listening = Task.Run(async () =>
             {
+                string? told = null;
+                bool first = true;
                 using var lines = new StreamReader(input, Encoding.UTF8, false, 4096, leaveOpen: true);
                 while (await lines.ReadLineAsync(over.Token) is string line)
                     if (JsonSerializer.Deserialize<ClaudeCommand>(line) is { } wish && Translate(wish, questions, passwords) is { } message)
+                    {
+                        if (wish.Kind == ClaudeCommandKind.Say && (first || wish.Language != told))
+                        {
+                            if (MakeNote(wish.Language, first && request.Conversation is not null) is { } note)
+                                message["message"]!["content"]!.AsArray().Add(new JsonObject { ["type"] = "text", ["text"] = note });
+                            (first, told) = (false, wish.Language);
+                        }
                         await says.WriteLineAsync(message.ToJsonString());
+                    }
             });
 
             // The web app is gone, or Claude is.
@@ -333,7 +369,7 @@ public static partial class ClaudeHelper
                 return new JsonObject
                 {
                     ["type"] = "user", ["parent_tool_use_id"] = null, ["session_id"] = "",
-                    ["message"] = new JsonObject { ["role"] = "user", ["content"] = text }
+                    ["message"] = new JsonObject { ["role"] = "user", ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = text }) }
                 };
 
             case ClaudeCommandKind.Allow or ClaudeCommandKind.Refuse when wish.Id is { } id && questions.TryRemove(id, out var asked):

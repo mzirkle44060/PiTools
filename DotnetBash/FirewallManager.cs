@@ -63,7 +63,7 @@ public sealed partial class FirewallManager(ICommandRunner runner)
         if (!rules.Any(r => r.Tcp && (r.Port == ssh || r.Port == WebDevKitManager.HttpsPort)))
             throw new ArgumentException($"Let SSH (port {ssh}) or this web app (port {WebDevKitManager.HttpsPort}) through. Otherwise nobody can reach this machine any more.");
 
-        string script = Script(rules, LocalPrefixes());
+        string script = Script(WithWebApp(rules), LocalPrefixes());
         await LoadAsync(script, checkOnly: true, cancellationToken);
 
         RootFile.MakeFolder("/run/dotnet-linux-utils", everybodyReads: true);
@@ -99,12 +99,22 @@ public sealed partial class FirewallManager(ICommandRunner runner)
     public async Task StartAsync(CancellationToken cancellationToken = default)
     {
         if (ReadStored(RulesPath) is { On: true } stored)
-            await LoadAsync(Script(stored.Rules, LocalPrefixes()), checkOnly: false, cancellationToken);
+            await LoadAsync(Script(WithWebApp(stored.Rules), LocalPrefixes()), checkOnly: false, cancellationToken);
     }
 
     /// <summary>Returns the ports that others can reach if no firewall is in the way.</summary>
     public async Task<IReadOnlyList<OpenPort>> GetOpenPortsAsync(CancellationToken cancellationToken = default) =>
-        ParsePorts((await runner.RunAsync("ss", ["-Htulnp"], cancellationToken: cancellationToken)).EnsureSuccess("Reading the open ports").StandardOutput);
+        ParsePorts((await runner.RunAsync("ss", ["-Htulnp"], cancellationToken: cancellationToken)).EnsureSuccess("Reading the open ports").StandardOutput)
+            // They follow the web app's own port. See WithWebApp.
+            .Where(p => !(IsStandard(p.Port) && p.Tcp && p.Program == "DotnetLinuxWeb"))
+            .Select(p => p.Port == WebDevKitManager.HttpsPort && p.Tcp && WebAddress.StandardWorks ? p with { Hint = "This web app, also on ports 80 and 443" } : p).ToList();
+
+    private static bool IsStandard(int port) => port is WebAddress.StandardHttpPort or WebAddress.StandardHttpsPort;
+
+    /// <summary>Whoever may reach the web app on its own port may do so on the usual ones too, if it uses them.</summary>
+    private static IReadOnlyList<FirewallRule> WithWebApp(IReadOnlyList<FirewallRule> rules) =>
+        !WebAddress.StandardWanted || rules.FirstOrDefault(r => r.Tcp && r.Port == WebDevKitManager.HttpsPort) is not { } web ? rules
+            : [.. rules.Where(r => !(r.Tcp && IsStandard(r.Port))), web with { Port = WebAddress.StandardHttpPort }, web with { Port = WebAddress.StandardHttpsPort }];
 
     /// <summary>
     /// Parses lines such as "tcp LISTEN 0 128 0.0.0.0:22 0.0.0.0:* users:(("sshd",pid=1,fd=3))". Leaves out what only this

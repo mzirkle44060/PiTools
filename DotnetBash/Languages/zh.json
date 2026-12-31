@@ -1281,5 +1281,19 @@
   "Claude doesn't run as root. Log in as a normal user of this machine.": "Claude 不能以 root 身份运行。请用这台机器的普通用户登录。",
   "Your account has no home folder on this machine, which Claude needs.": "你的账户在这台机器上没有主文件夹，而 Claude 需要它。",
   "Claude's sign-in doesn't work any more. Over SSH, start claude-pi and type /login. If you use an API key, run: claude-pi key": "Claude 的登录已失效。请通过 SSH 启动 claude-pi 并输入 /login。如果使用 API 密钥，请运行：claude-pi key",
-  "Anthropic can't be reached right now. Claude keeps trying.": "目前无法连接 Anthropic。Claude 会继续尝试。"
+  "Anthropic can't be reached right now. Claude keeps trying.": "目前无法连接 Anthropic。Claude 会继续尝试。",
+  "At home": "在家",
+  "From anywhere, with Tailscale on": "在任何地方（需开启 Tailscale）",
+  "Address of this web app": "此网页应用的地址",
+  "Another program uses port 443, so the short address doesn't work. The Security page shows which one.": "另一个程序占用了端口 443，因此短地址无法使用。“安全”页面会显示是哪个程序。",
+  "It uses the usual ports of websites, 80 and 443, so its address needs no number.": "它使用网站的常用端口 80 和 443，因此地址无需加端口号。",
+  "It can also use the usual ports of websites, 80 and 443. Its address then needs no number. Leave this off if another website or app on this machine needs those ports.": "它也可以使用网站的常用端口 80 和 443，这样地址就无需加端口号。如果这台机器上的其他网站或应用需要这些端口，请保持关闭。",
+  "Use the usual ports": "使用常用端口",
+  "Stop using them": "停止使用",
+  "The web app restarts for a moment. Port 5443 always works too.": "网页应用会短暂重启。端口 5443 始终可用。",
+  "Saved. The web app restarts now. If this page doesn't come back by itself, load it again in a moment.": "已保存。网页应用正在重启。如果此页面没有自动恢复，请稍后重新加载。",
+  "Saved. The web app restarts now. Then open {0}": "已保存。网页应用正在重启。然后打开 {0}",
+  "Saved. The web app restarts now. Port 80 is in use by {0}, so write https:// in front of the address.": "已保存。网页应用正在重启。端口 80 被 {0} 占用，请在地址前加上 https://。",
+  "Port 443 is in use by {0}. Nothing was changed.": "端口 443 被 {0} 占用。未做任何更改。",
+  "This web app, also on ports 80 and 443": "此网页应用，也使用端口 80 和 443"
 }

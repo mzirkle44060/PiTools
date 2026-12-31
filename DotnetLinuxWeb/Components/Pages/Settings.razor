@@ -93,6 +93,29 @@ else
         </div>
     </section>
 
+    <section class="card mb-3" id="address">
+        <div class="card-body">
+            <h2 class="h5">@L["Address of this web app"]</h2>
+            <p>
+                <strong class="text-break">@WebAddress.For($"{Environment.MachineName.ToLowerInvariant()}.local")</strong><br />
+                @if (settings.StandardPorts && !settings.StandardPortsWork && !restarting)
+                {
+                    <span class="text-danger">@L["Another program uses port 443, so the short address doesn't work. The Security page shows which one."]</span>
+                }
+                else if (settings.StandardPorts)
+                {
+                    @L["It uses the usual ports of websites, 80 and 443, so its address needs no number."]
+                }
+                else
+                {
+                    @L["It can also use the usual ports of websites, 80 and 443. Its address then needs no number. Leave this off if another website or app on this machine needs those ports."]
+                }
+            </p>
+            <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@(Busy is not null)" @onclick="() => SetStandardPortsAsync(!settings.StandardPorts)">@L[settings.StandardPorts ? "Stop using them" : "Use the usual ports"]</button>
+            <p class="form-text mb-0">@L["The web app restarts for a moment. Port 5443 always works too."]</p>
+        </div>
+    </section>
+
     @if (settings.PowerSaving is bool saving)
     {
         <section class="card mb-3">
@@ -117,6 +140,7 @@ else
 
     private SettingsOverview? settings;
     private string newService = "";
+    private bool restarting;
     private Row[] rows = [];
 
     protected override async Task LoadAsync()
@@ -156,6 +180,11 @@ else
 
     private Task TestFanAsync() => ChangeAsync("Running the fan at full speed for 5 seconds...", null,
         ticket => new NetworkRequest(ticket, NetworkAction.FanTest));
+
+    private Task SetStandardPortsAsync(bool on) => ChangeAsync("Saving...",
+        on ? "Saved. The web app restarts now. If this page doesn't come back by itself, load it again in a moment."
+            : $"Saved. The web app restarts now. Then open https://{Environment.MachineName.ToLowerInvariant()}.local:{WebDevKitManager.HttpsPort}",
+        ticket => new NetworkRequest(ticket, NetworkAction.StandardPortsSet, TurnOn: on), reply => restarting = reply.Done);
 
     private Task SetPowerSavingAsync(bool on) => ChangeAsync("Saving...", null,
         ticket => new NetworkRequest(ticket, NetworkAction.PowerSavingSet, PowerSaving: on));

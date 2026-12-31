@@ -1280,5 +1280,19 @@
   "Claude doesn't run as root. Log in as a normal user of this machine.": "Claude läuft nicht als root. Melde dich als normaler Benutzer dieses Geräts an.",
   "Your account has no home folder on this machine, which Claude needs.": "Dein Konto hat auf diesem Gerät keinen persönlichen Ordner, den Claude braucht.",
   "Claude's sign-in doesn't work any more. Over SSH, start claude-pi and type /login. If you use an API key, run: claude-pi key": "Die Anmeldung bei Claude funktioniert nicht mehr. Starte über SSH claude-pi und gib /login ein. Mit einem API-Schlüssel: claude-pi key",
-  "Anthropic can't be reached right now. Claude keeps trying.": "Anthropic ist gerade nicht erreichbar. Claude versucht es weiter."
+  "Anthropic can't be reached right now. Claude keeps trying.": "Anthropic ist gerade nicht erreichbar. Claude versucht es weiter.",
+  "At home": "Zu Hause",
+  "From anywhere, with Tailscale on": "Von überall, mit eingeschaltetem Tailscale",
+  "Address of this web app": "Adresse dieser Web-App",
+  "Another program uses port 443, so the short address doesn't work. The Security page shows which one.": "Ein anderes Programm benutzt Port 443, deshalb funktioniert die kurze Adresse nicht. Die Seite Sicherheit zeigt, welches.",
+  "It uses the usual ports of websites, 80 and 443, so its address needs no number.": "Sie benutzt die üblichen Ports von Websites, 80 und 443, deshalb braucht ihre Adresse keine Nummer.",
+  "It can also use the usual ports of websites, 80 and 443. Its address then needs no number. Leave this off if another website or app on this machine needs those ports.": "Sie kann auch die üblichen Ports von Websites benutzen, 80 und 443. Ihre Adresse braucht dann keine Nummer. Lass das aus, wenn eine andere Website oder App auf diesem Gerät diese Ports braucht.",
+  "Use the usual ports": "Die üblichen Ports benutzen",
+  "Stop using them": "Nicht mehr benutzen",
+  "The web app restarts for a moment. Port 5443 always works too.": "Die Web-App startet kurz neu. Port 5443 funktioniert immer auch.",
+  "Saved. The web app restarts now. If this page doesn't come back by itself, load it again in a moment.": "Gespeichert. Die Web-App startet jetzt neu. Falls diese Seite nicht von selbst zurückkommt, lade sie gleich noch einmal.",
+  "Saved. The web app restarts now. Then open {0}": "Gespeichert. Die Web-App startet jetzt neu. Öffne danach {0}",
+  "Saved. The web app restarts now. Port 80 is in use by {0}, so write https:// in front of the address.": "Gespeichert. Die Web-App startet jetzt neu. Port 80 wird von {0} benutzt, schreib deshalb https:// vor die Adresse.",
+  "Port 443 is in use by {0}. Nothing was changed.": "Port 443 wird von {0} benutzt. Es wurde nichts geändert.",
+  "This web app, also on ports 80 and 443": "Diese Web-App, auch auf den Ports 80 und 443"
 }

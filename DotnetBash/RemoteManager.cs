@@ -116,6 +116,18 @@ public sealed partial class RemoteManager(ICommandRunner runner)
         static string[] Texts(JsonNode? list) => (list as JsonArray ?? []).Select(t => (string?)t ?? "").Where(t => t != "").ToArray();
     }
 
+    /// <summary>Returns the name that this machine has for devices in the same Tailscale network, or null if they can't reach it now.</summary>
+    public async Task<string?> FindNameAsync(CancellationToken cancellationToken = default)
+    {
+        if (!File.Exists("/usr/bin/tailscale"))
+            return null;
+        var result = await runner.RunAsync("tailscale", ["status", "--json"], cancellationToken: cancellationToken);
+        if (!result.Success)
+            return null;
+        var status = Parse(result.StandardOutput, "{}", null);
+        return status.State != RemoteState.Connected ? null : status.Name != "" ? status.Name : status.Addresses?.FirstOrDefault();
+    }
+
     /// <summary>For <see cref="HealthReader"/>. Returns null if this machine doesn't use it.</summary>
     public async Task<HealthCheck?> CheckAsync(CancellationToken cancellationToken = default)
     {

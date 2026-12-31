@@ -1276,5 +1276,19 @@
   "Claude doesn't run as root. Log in as a normal user of this machine.": "Claude no se ejecuta como root. Entra con un usuario normal de esta máquina.",
   "Your account has no home folder on this machine, which Claude needs.": "Tu cuenta no tiene carpeta personal en esta máquina, y Claude la necesita.",
   "Claude's sign-in doesn't work any more. Over SSH, start claude-pi and type /login. If you use an API key, run: claude-pi key": "El inicio de sesión de Claude ya no funciona. Por SSH, abre claude-pi y escribe /login. Si usas una clave de API, ejecuta: claude-pi key",
-  "Anthropic can't be reached right now. Claude keeps trying.": "Ahora no se puede contactar con Anthropic. Claude lo sigue intentando."
+  "Anthropic can't be reached right now. Claude keeps trying.": "Ahora no se puede contactar con Anthropic. Claude lo sigue intentando.",
+  "At home": "En casa",
+  "From anywhere, with Tailscale on": "Desde cualquier lugar, con Tailscale activado",
+  "Address of this web app": "Dirección de esta aplicación web",
+  "Another program uses port 443, so the short address doesn't work. The Security page shows which one.": "Otro programa usa el puerto 443, por lo que la dirección corta no funciona. La página Seguridad muestra cuál.",
+  "It uses the usual ports of websites, 80 and 443, so its address needs no number.": "Usa los puertos habituales de los sitios web, 80 y 443, así que su dirección no necesita número.",
+  "It can also use the usual ports of websites, 80 and 443. Its address then needs no number. Leave this off if another website or app on this machine needs those ports.": "También puede usar los puertos habituales de los sitios web, 80 y 443. Así su dirección no necesita número. Déjalo desactivado si otro sitio web o aplicación de esta máquina necesita esos puertos.",
+  "Use the usual ports": "Usar los puertos habituales",
+  "Stop using them": "Dejar de usarlos",
+  "The web app restarts for a moment. Port 5443 always works too.": "La aplicación web se reinicia un momento. El puerto 5443 siempre funciona también.",
+  "Saved. The web app restarts now. If this page doesn't come back by itself, load it again in a moment.": "Guardado. La aplicación web se reinicia ahora. Si esta página no vuelve por sí sola, cárgala de nuevo en un momento.",
+  "Saved. The web app restarts now. Then open {0}": "Guardado. La aplicación web se reinicia ahora. Después abre {0}",
+  "Saved. The web app restarts now. Port 80 is in use by {0}, so write https:// in front of the address.": "Guardado. La aplicación web se reinicia ahora. {0} usa el puerto 80, así que escribe https:// delante de la dirección.",
+  "Port 443 is in use by {0}. Nothing was changed.": "{0} usa el puerto 443. No se cambió nada.",
+  "This web app, also on ports 80 and 443": "Esta aplicación web, también en los puertos 80 y 443"
 }

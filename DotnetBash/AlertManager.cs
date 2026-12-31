@@ -151,7 +151,8 @@ public sealed class AlertManager(ICommandRunner runner, IReadOnlyList<string> se
         await SendAsync(settings, password, texts.F($"Alerts work on {Environment.MachineName}"),
             (settings.Warnings ? texts.F($"This is a test. From now on, {Environment.MachineName} sends an email here when something goes wrong, and when it is over.")
                 : texts.F($"This is a test. From now on, {Environment.MachineName} sends an email here when something goes badly wrong, and when it is over."))
-            + $"\n\n{texts["If the whole machine is off or has no internet, it can't send anything."]}\n", cancellationToken);
+            + $"\n\n{texts["If the whole machine is off or has no internet, it can't send anything."]}\n\n"
+            + Footer(DateTimeOffset.Now, texts, await new RemoteManager(runner).FindNameAsync(cancellationToken)), cancellationToken);
         RootFile.MakeFolder(Path.GetDirectoryName(Folder)!, everybodyReads: true);
         RootFile.Write(PasswordPath, password);
         (AlertReport.Read() with { LastSent = DateTimeOffset.Now, Problem = null }).Write();
@@ -202,7 +203,7 @@ public sealed class AlertManager(ICommandRunner runner, IReadOnlyList<string> se
             return true;
         }
 
-        var (subject, text) = Compose(news, crash, now, new Texts(settings.Language ?? "en"));
+        var (subject, text) = Compose(news, crash, now, new Texts(settings.Language ?? "en"), await new RemoteManager(runner).FindNameAsync(cancellationToken));
         try
         {
             await SendAsync(settings, ReadPassword(), subject, text, cancellationToken);
@@ -249,7 +250,17 @@ public sealed class AlertManager(ICommandRunner runner, IReadOnlyList<string> se
         return new News(fresh, reminders, known.Where(k => current.All(c => Key(c) != k.Name)).ToList(), next);
     }
 
-    internal static (string Subject, string Text) Compose(News news, Boot? crash, DateTimeOffset now, Texts texts)
+    /// <summary>Where the email comes from, and where to open the web app.</summary>
+    /// <param name="remoteName">This machine's name at Tailscale, or null.</param>
+    internal static string Footer(DateTimeOffset now, Texts texts, string? remoteName)
+    {
+        string machine = Environment.MachineName, home = WebAddress.For($"{machine.ToLowerInvariant()}.local");
+        string addresses = remoteName is null ? home : $"{texts["At home"]}: {home}\n{texts["From anywhere, with Tailscale on"]}: {WebAddress.For(remoteName)}";
+        return $"--\n{machine}, {now:yyyy-MM-dd HH:mm}\n{addresses}\n{texts["Change what you hear about on the Alerts page."]}\n";
+    }
+
+    /// <param name="remoteName">See <see cref="Footer"/>.</param>
+    internal static (string Subject, string Text) Compose(News news, Boot? crash, DateTimeOffset now, Texts texts, string? remoteName = null)
     {
         string machine = Environment.MachineName;
         var text = new StringBuilder();
@@ -261,7 +272,7 @@ public sealed class AlertManager(ICommandRunner runner, IReadOnlyList<string> se
             Add(texts["STILL A PROBLEM"], check, since);
         foreach (var over in news.Over)
             text.Append($"{texts["OVER"]}: {texts[over.Name]}\n  {texts.F($"It was: {texts[over.Value]}")}\n  {texts.F($"It lasted {HealthReader.FormatDuration(now - over.Since)}.")}\n\n");
-        text.Append($"--\n{machine}, {now:yyyy-MM-dd HH:mm}\nhttps://{machine.ToLowerInvariant()}.local:{WebDevKitManager.HttpsPort}\n{texts["Change what you hear about on the Alerts page."]}\n");
+        text.Append(Footer(now, texts, remoteName));
 
         // The most important thing first, because phones show only the start.
         string[] parts =

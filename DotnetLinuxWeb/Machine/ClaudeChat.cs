@@ -117,7 +117,8 @@ public sealed class ClaudeChat(IClaudeControl control, TimeProvider time, ILogge
     }
 
     /// <summary>Returns what went wrong, or null. What was typed is only lost if this returns null.</summary>
-    public async Task<string?> SayAsync(string ticket, string text)
+    /// <param name="language">The code of the page's language, which Claude answers in.</param>
+    public async Task<string?> SayAsync(string ticket, string text, string language)
     {
         await _opening.WaitAsync();
         try
@@ -133,7 +134,7 @@ public sealed class ClaudeChat(IClaudeControl control, TimeProvider time, ILogge
                 _stopping = false;
             }
             Changed?.Invoke();
-            await SendAsync(new ClaudeCommand(ClaudeCommandKind.Say, text));
+            await SendAsync(new ClaudeCommand(ClaudeCommandKind.Say, text, Language: language));
             return null;
         }
         catch (Exception ex) when (IsProblem(ex))

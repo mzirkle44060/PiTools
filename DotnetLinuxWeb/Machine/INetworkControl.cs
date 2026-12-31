@@ -31,6 +31,7 @@ public sealed class SampleNetworkControl : INetworkControl
     private string _ssid = "Home";
     private string? _previous;
     private DateTime _undoAt;
+    private bool _standardPorts;
     private bool _powerSaving = true;
     private IReadOnlyList<FanStep> _fan = FanManager.Default;
     private List<string> _services = ["mongod", "influxdb"];
@@ -103,7 +104,10 @@ public sealed class SampleNetworkControl : INetworkControl
                 ]);
             case NetworkAction.SettingsStatus:
                 return new NetworkReply(true, Undo: Undo(), Settings: new SettingsOverview(_powerSaving,
-                    new FanStatus(47.5, 2570, 1, FanManager.Default, _fan.SequenceEqual(FanManager.Default) ? null : _fan), [.. _services], ["bluetooth", "cron", "ssh"]));
+                    new FanStatus(47.5, 2570, 1, FanManager.Default, _fan.SequenceEqual(FanManager.Default) ? null : _fan), [.. _services], ["bluetooth", "cron", "ssh"], _standardPorts, _standardPorts));
+            case NetworkAction.StandardPortsSet:
+                _standardPorts = request.TurnOn;
+                return new NetworkReply(true);
             case NetworkAction.PowerSavingSet:
                 _powerSaving = request.PowerSaving;
                 return new NetworkReply(true, Text: "Saved, and it applies now.");

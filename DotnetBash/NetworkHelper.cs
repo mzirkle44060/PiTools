@@ -10,7 +10,7 @@ public enum NetworkAction
     RouterLan,
     PortStatus, PortSet,
     WifiForget,
-    SettingsStatus, PowerSavingSet, FanSet, FanTest, ServicesSet,
+    SettingsStatus, StandardPortsSet, PowerSavingSet, FanSet, FanTest, ServicesSet,
     PinStatus, PinSet, PinBusSet, I2cScan,
     AlertStatus, AlertSet, AlertMute,
     UpdateStatus, UpdateCheck, UpdateInstall, UpdateHold, UpdateDaily, Restart,
@@ -27,7 +27,7 @@ public enum NetworkAction
 /// <param name="Lan">For <see cref="NetworkAction.RouterLan"/>.</param>
 /// <param name="Port">For <see cref="NetworkAction.PortSet"/>, with <paramref name="Address"/>.</param>
 /// <param name="TurnOn">
-/// Also for <see cref="NetworkAction.AlertMute"/> and <see cref="NetworkAction.UpdateHold"/>, with <paramref name="Name"/>. For
+/// Also for <see cref="NetworkAction.StandardPortsSet"/>, and for <see cref="NetworkAction.AlertMute"/> and <see cref="NetworkAction.UpdateHold"/>, with <paramref name="Name"/>. For
 /// <see cref="NetworkAction.UpdateInstall"/>, whether only security fixes are wanted.
 /// </param>
 /// <param name="Key">
@@ -61,8 +61,11 @@ public sealed record RouterOverview(
 /// <param name="Fan">Null if there is no fan that this machine controls.</param>
 /// <param name="Services">The services that this machine watches.</param>
 /// <param name="OtherServices">Services that could be added to them.</param>
+/// <param name="StandardPorts">Whether the web app should use the usual ports of websites too.</param>
+/// <param name="StandardPortsWork">Whether it got them.</param>
 public sealed record SettingsOverview(
-    bool? PowerSaving, FanStatus? Fan, IReadOnlyList<string> Services, IReadOnlyList<string> OtherServices);
+    bool? PowerSaving, FanStatus? Fan, IReadOnlyList<string> Services, IReadOnlyList<string> OtherServices,
+    bool StandardPorts = false, bool StandardPortsWork = false);
 
 /// <param name="Problem">Why it wasn't done, or null.</param>
 /// <param name="Text">What came out of it, if that is worth telling.</param>
@@ -223,7 +226,12 @@ public static class NetworkHelper
                     var watched = configuration.GetServices();
                     return new NetworkReply(true, Undo: await undo.GetAsync(), Settings: new SettingsOverview(
                         await wifi.GetPowerSavingSettingAsync(), new FanManager(runner).GetStatus(), watched,
-                        [.. (await new ServiceManager(runner).GetEnabledAsync()).Except(watched)]));
+                        [.. (await new ServiceManager(runner).GetEnabledAsync()).Except(watched)],
+                        WebAddress.StandardWanted, WebAddress.StandardWorks));
+                case NetworkAction.StandardPortsSet:
+                    Record($"turns the usual web ports {(request.TurnOn ? "on" : "off")}");
+                    return new NetworkReply(true, Text: await new WebDevKitManager(runner).SetStandardPortsAsync(request.TurnOn, soon: true) is { } note
+                        ? $"Saved. The web app restarts now. {note}" : null);
                 case NetworkAction.PowerSavingSet:
                     Record($"turns Wi-Fi power saving {(request.PowerSaving ? "on" : "off")}");
                     return new NetworkReply(true, Text: await wifi.SetPowerSavingAsync(request.PowerSaving)

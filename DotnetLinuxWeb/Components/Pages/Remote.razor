@@ -46,7 +46,7 @@ else
                     }
                     <p>@L["From your devices that are logged in to Tailscale too, wherever they are:"]</p>
                     <dl class="ways">
-                        <dt>@L["This web app"]</dt><dd><a href="https://@status.Name:@WebDevKitManager.HttpsPort" class="text-break">@L.F($"https://{status.Name}:{WebDevKitManager.HttpsPort}")</a></dd>
+                        <dt>@L["This web app"]</dt><dd><a href="@WebAddress.For(status.Name)" class="text-break">@WebAddress.For(status.Name)</a></dd>
                         <dt>@L["SSH"]</dt><dd>@L.Html($"""<code class="text-break user-select-all">{status.Name}</code> or <code class="user-select-all">{status.Addresses?.FirstOrDefault()}</code>, instead of the address at home""")</dd>
                     </dl>
                     @if (confirming is null)

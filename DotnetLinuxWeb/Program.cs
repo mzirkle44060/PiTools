@@ -14,12 +14,19 @@ string? stateFolder = Environment.GetEnvironmentVariable("STATE_DIRECTORY");
 if (stateFolder is not null && OperatingSystem.IsLinux())
 {
     var certificate = WebCertificate.LoadOrCreate(stateFolder);
+    // Not if another program, such as a container, was faster. The app then still works on its own port.
+    bool standard = WebAddress.StandardWanted && IsFree(WebAddress.StandardHttpsPort);
+    WebAddress.Report(stateFolder, standard);
     builder.WebHost.ConfigureKestrel(options =>
     {
+        if (standard)
+            options.ListenAnyIP(WebAddress.StandardHttpsPort, listen => listen.UseHttps(certificate));
+        if (standard && IsFree(WebAddress.StandardHttpPort))
+            options.ListenAnyIP(WebAddress.StandardHttpPort);
         options.ListenAnyIP(WebDevKitManager.HttpPort);
         options.ListenAnyIP(WebDevKitManager.HttpsPort, listen => listen.UseHttps(certificate));
     });
-    builder.Services.AddHttpsRedirection(options => options.HttpsPort = WebDevKitManager.HttpsPort);
+    builder.Services.AddHttpsRedirection(options => options.HttpsPort = standard ? WebAddress.StandardHttpsPort : WebDevKitManager.HttpsPort);
 }
 
 // Add services to the container.
@@ -175,3 +182,20 @@ app.MapPost("/logout", async Task<IResult> (HttpContext context, IAntiforgery an
         : TypedResults.BadRequest());
 
 app.Run();
+
+static bool IsFree(int port)
+{
+    using var socket = new System.Net.Sockets.Socket(System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Tcp);
+    try
+    {
+        socket.Bind(new System.Net.IPEndPoint(
+            // IPv6 can be turned off on a machine.
+            socket.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6 ? System.Net.IPAddress.IPv6Any : System.Net.IPAddress.Any, port));
+        socket.Listen();
+        return true;
+    }
+    catch (System.Net.Sockets.SocketException)
+    {
+        return false;
+    }
+}
